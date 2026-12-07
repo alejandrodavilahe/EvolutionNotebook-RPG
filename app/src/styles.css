@@ -1,0 +1,83 @@
+/* La hoja mide 1280x800 y se escala entera; aqui todo va en px de diseno. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1410; }
+/* El marco fijo recorta la hoja: con escalas fraccionarias el redondeo dejaba 1 px de desborde en el documento. */
+#root { position: fixed; inset: 0; overflow: hidden; }
+body { font-family: 'Special Elite', 'Courier New', monospace; color: #1a1e2d; }
+
+#stage {
+  position: absolute; width: 1280px; height: 800px; transform-origin: 0 0;
+  display: flex; box-shadow: 0 0 60px rgba(0, 0, 0, 0.6);
+}
+
+.spine {
+  width: 64px; flex: none;
+  background:
+    repeating-linear-gradient(170deg, transparent 0 46px, rgba(255, 220, 180, 0.12) 46px 47px),
+    linear-gradient(90deg, #4a2a17, #6e4126 55%, #55301b 85%, #2e1a0e);
+  box-shadow: inset -8px 0 12px rgba(0, 0, 0, 0.45);
+}
+
+.paper {
+  position: relative; flex: 1; padding: 34px 36px 0 56px;
+  display: grid; grid-template-columns: 1fr 300px; grid-template-rows: auto 1fr auto; column-gap: 36px;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.22), transparent 26px),
+    linear-gradient(90deg, transparent 30px, rgba(200, 90, 90, 0.45) 30px 31px, transparent 31px 35px, rgba(200, 90, 90, 0.45) 35px 36px, transparent 36px),
+    radial-gradient(ellipse at 100% 0%, rgba(214, 176, 110, 0.35), transparent 45%),
+    radial-gradient(ellipse at 0% 100%, rgba(214, 176, 110, 0.3), transparent 40%),
+    repeating-linear-gradient(transparent 0 31px, rgba(90, 110, 150, 0.18) 31px 32px),
+    #f3efe1;
+}
+
+.head { grid-column: 1; }
+.hour { color: #b07a18; font-size: 18px; letter-spacing: 2px; }
+h1 { margin: 2px 0 6px; font-size: 34px; font-weight: 400; }
+.head p { margin: 0; font-size: 20px; line-height: 32px; }
+
+.note {
+  position: absolute; left: 560px; top: 70px; width: 300px;
+  font-size: 18px; line-height: 26px; color: rgba(40, 50, 110, 0.75); transform: rotate(-3deg);
+}
+
+.side { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; gap: 10px; }
+.portrait {
+  height: 190px; border: 2px dashed rgba(26, 30, 45, 0.45); border-radius: 6px;
+  display: flex; align-items: center; justify-content: center; font-size: 16px; color: rgba(26, 30, 45, 0.6);
+}
+.bar-label { font-size: 16px; margin-bottom: 3px; }
+.bar-track { height: 16px; border: 1.5px solid #33363f; border-radius: 4px; background: rgba(0, 0, 0, 0.08); overflow: hidden; }
+.bar-fill { height: 100%; transition: width 0.4s; }
+.bar-fill.hp { background: #b53a34; }
+.bar-fill.hunger { background: #c2912e; }
+.bar-fill.thirst { background: #3d86b8; }
+.bar-fill.energy { background: #5f5f63; }
+.inventory { flex: 1; margin-bottom: 14px; padding: 12px 14px; border-radius: 6px; background: #2c2a28; color: #efe9d8; }
+.inventory h2 { margin: 0 0 8px; font-size: 20px; font-weight: 400; }
+.inventory p { margin: 0; font-size: 16px; }
+
+.main { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; padding-bottom: 6px; }
+.message {
+  margin: 0; min-height: 128px; padding: 18px 20px; font-size: 20px; line-height: 30px;
+  border: 2px solid rgba(40, 40, 50, 0.45); border-radius: 10px 14px 9px 13px; background: rgba(255, 255, 255, 0.35);
+  animation: ink 0.9s ease-out;
+}
+@keyframes ink { from { opacity: 0; filter: blur(2px); } to { opacity: 1; filter: none; } }
+
+.actions, .system { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+button {
+  font: inherit; font-size: 20px; color: inherit; height: 56px; padding: 0 10px; cursor: pointer;
+  background: rgba(255, 255, 255, 0.4); border: 2px solid #33363f; border-radius: 9px 13px 10px 12px;
+  white-space: nowrap; overflow: hidden;
+}
+.system button { height: 44px; font-size: 16px; background: transparent; border-style: dashed; }
+button:hover { background: rgba(214, 176, 110, 0.35); }
+button:focus-visible, #stage[data-input='gamepad'] button:focus {
+  outline: 4px solid #8a2b23; outline-offset: 2px; background: rgba(214, 176, 110, 0.55);
+}
+.status { margin: 0; min-height: 22px; font-size: 16px; color: #6b3d8a; }
+
+.help {
+  grid-column: 1 / span 2; grid-row: 3; height: 40px; line-height: 40px; font-size: 16px;
+  color: rgba(26, 30, 45, 0.7); border-top: 1px solid rgba(26, 30, 45, 0.2);
+}
