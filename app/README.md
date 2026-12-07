@@ -3,14 +3,15 @@
 Una sola pantalla del cuaderno en Electron + Vite + React + TypeScript. No trae las reglas del juego:
 lo que hacen los botones es de utileria. Las reglas siguen en `../core/*.py` hasta que se porten.
 
-La prueba tiene que demostrar cuatro cosas antes de portar nada:
+La prueba tenia que demostrar cuatro cosas antes de portar nada. Las cuatro pasaron el 2026-12-07, asi que
+la herramienta queda confirmada: Electron + TypeScript.
 
 | Que | Como se comprueba | Estado |
 |---|---|---|
 | Escala a cualquier ventana (disenada a 1280x800; minimo 1000x625 para que la letra no baje de 12 px) | `npm test` | probado |
 | Se recorre con teclado y con mando (cruceta y palanca) | `npm test` (mando simulado) | probado; falta un mando fisico |
-| Desbloquea un logro de Steam | a mano, en una maquina con Steam | SIN PROBAR |
-| El overlay de Steam abre (Shift+Tab) | a mano, en una maquina con Steam | SIN PROBAR |
+| Desbloquea un logro de Steam | a mano, en una maquina con Steam | probado por el dueno el 2026-12-07 (laptop personal) |
+| El overlay de Steam abre (Shift+Tab) | a mano, en una maquina con Steam | probado por el dueno el 2026-12-07 (laptop personal) |
 
 ## Correr
 
@@ -20,7 +21,12 @@ npm start        # construye y abre la ventana
 npm test         # tipos + build + pruebas de Playwright contra la app real
 ```
 
-`npm test` deja capturas en `capturas/` para revisar a ojo.
+`npm test` deja capturas en `capturas/` para revisar a ojo. Corrido en dos maquinas: Windows a 125 % de
+escala con Node 22 (20 de 20) y Windows a 150 % con Node 26 y Steam abierto (19 y 1 saltada, la del caso
+sin Steam).
+
+En PowerShell, si `npm` falla con "la ejecucion de scripts esta deshabilitada", usa `npm.cmd start` y
+`npm.cmd test`: evita el script bloqueado sin cambiar la politica de la maquina.
 
 ## La parte de Steam, a mano
 
@@ -36,7 +42,9 @@ Hace falta una maquina con el cliente de Steam abierto y con sesion iniciada.
 
 Para repetir la prueba hay que borrar el logro de Spacewar; esta pantalla no trae boton para eso.
 
-Si el punto 2 o el 3 fallan, la decision de herramienta se revisa: la segunda opcion es Godot 4.
+Los puntos 2 y 3 pasaron. Siguen SIN REPORTAR los puntos 4, 5 y 6 (mando fisico, A con el overlay abierto y
+que el logro siga guardado tras reiniciar Steam): no bloquean la decision de herramienta, pero hay que
+cerrarlos antes de fiarse del mando y de los logros.
 
 Para usar un AppID propio cuando exista: variable de entorno `STEAM_APP_ID`.
 
