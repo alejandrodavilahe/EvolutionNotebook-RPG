@@ -108,6 +108,19 @@ describe('Combate: las pruebas rojas', () => {
     expect(cuerpo.sucesos).toContainEqual({ tipo: 'es_jefe' })
   })
 
+  // El mismo defecto, de frente y sin flechas: si el jefe no repartiera botin, en la 2 el guion se
+  // descuadra y la prueba truena por el azar antes de afirmar nada. Aqui, sin flechas, el guion
+  // solo trae el botin y lo que cae es la afirmacion.
+  test('2b. el jefe vencido cuerpo a cuerpo reparte su botin', () => {
+    const jefe = TRIBU.jefe
+    expect(ENEMIGO[jefe].botin.length).toBeGreaterThan(0)
+    const r = correr(enCombate(jefe, { vida: 1, origen: 'tribu', jugador: { tribu: { miembro: true, reputacion: TRIBU.reputacionParaRetar, jefe: false } } }), ATACAR, azares(botinMinimo(jefe)))
+    for (const b of ENEMIGO[jefe].botin) {
+      expect(cuantos(r.partida, b.item), b.item).toBe(b.min)
+      expect(r.sucesos, b.item).toContainEqual({ tipo: 'obtuvo', item: b.item, cantidad: b.min })
+    }
+  })
+
   // main.py:399 y :595: el jefe y el canibal se escribian sueltos, y el duelo no fijaba la vida
   // maxima del jefe (quedaba en el 100 por omision de :513).
   test('3. retarJefe y la emboscada abren con abrirCombate: vida y vidaMax salen del catalogo', () => {
