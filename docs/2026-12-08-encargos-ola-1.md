@@ -43,7 +43,7 @@ usa `npm.cmd`.
 
 **Lo que no este escrito, se pregunta.** Un numero, un nombre, una regla, un suceso, un motivo de rechazo
 o un dato de catalogo que te falte NO se inventa y NO se agrega: se le pide a la sesion que orquesta, por
-mensaje entre sesiones (se llama `Laptop Personal`) o diciendoselo al dueno. Mientras llega la respuesta,
+mensaje entre sesiones (se llama `Orquestador`) o diciendoselo al dueno. Mientras llega la respuesta,
 sigue con otra prueba. Si la respuesta cambia los tipos o el catalogo, quien orquesta hace el commit en
 `spike/electron` y te avisa; tu lo traes con `git merge spike/electron`.
 
