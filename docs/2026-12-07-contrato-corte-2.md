@@ -999,6 +999,28 @@ enmendado en la lista anterior:
 - **Pruebas que faltaban:** el orden de las revisiones del punto 9, `opciones` con una accion de
   parametro, la lista de acciones que cuestan cero, y los datos de combate, tribu, cocinar y la manada.
 
+### Respuestas durante la ola 1
+
+Lo que una terminal pregunto y quien orquesta contesto. Vale como el resto de esta seccion.
+
+- **Buscar donde hay una migracion** (Mundo, 2026-12-08). Abre el combate de la migracion y NO toca la
+  casilla: ni pide que no este agotada ni la agota, y no tira la tabla de busqueda ni usa su especial. La
+  migracion no es contenido de la casilla (seccion 7). Si ademas hay un guardian, gana la migracion y el
+  guardian sigue ahi para la siguiente busqueda. "Buscar agota la casilla siempre" se refiere a la
+  busqueda que si usa la casilla: su especial o la tabla, abra combate o no.
+- **Buscar en mineral sin tener el pico** agota la casilla igual y el mineral se pierde, como en el
+  prototipo (`main.py:242`, `:293-297`).
+- **Una casilla guarda a lo mas una de tres cosas:** trampa, huerto o campamento. Fundar donde hay trampa
+  o huerto, y plantar o colocar trampa en la casilla del campamento, se rechazan con `casilla_ocupada`.
+  Fundar en agua se permite.
+- **Los numeros de un suceso son los nominales:** `encontro_comida.hambre`, `encontro_agua.sed` y
+  `clima_dano.vida` y `.energia` llevan lo que dice la tabla o lo que se tiro, no lo que de verdad subio
+  o bajo despues del tope. Es lo que el prototipo mostraba (`main.py:255`).
+- **Cosechar** emite `cosecho` y un `obtuvo` por cada item. Sin huerto en la casilla se rechaza con
+  `nada_que_recoger`; con huerto sin terminar, con `huerto_no_listo`.
+- **Orden dentro de `avanzarMundo`:** trampas y migraciones (turno par), despues clima, despues huertos,
+  como el prototipo (`main.py:729-790`). Si el clima mata, lo que sigue no corre.
+
 ### Lo que no se comprobo en la fase 0
 
 - Los moldes devuelven valores neutros: las pruebas del despachador usan manejadores de mentira. El turno
