@@ -3,7 +3,7 @@
 // directamente, no a traves de `aplicar`.
 
 import { describe, expect, test } from 'vitest'
-import { BIOMA, CASILLA_ESPECIAL, ENEMIGO, ENEMIGO_GUARDIAN, ENEMIGOS_MIGRACION, MIGRACION } from '../catalogo'
+import { BIOMA, CASILLA_ESPECIAL, ENEMIGO, ENEMIGO_GUARDIAN, ENEMIGOS_MIGRACION } from '../catalogo'
 import { casillaActual, cuantos, darItems, nivelCampamentoAqui } from '../comun'
 import { azares, conCasilla, partidaDePrueba } from '../pruebas/fabrica'
 import type { Accion, Azares, Partida, Resultado } from '../tipos'
@@ -202,5 +202,3 @@ describe('Terminal 2: las pruebas rojas', () => {
   })
 })
 
-// MIGRACION se importa para que la prueba 5 no dependa de un numero escrito a mano si cambia.
-void MIGRACION
