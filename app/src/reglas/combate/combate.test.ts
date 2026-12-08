@@ -5,10 +5,12 @@
 
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
-  ACCION, CAZADOR, COMBATE, COSTO_FIJO, ENEMIGO, LISTA_ENEMIGOS, LISTA_OPORTUNIDADES, OPORTUNIDAD, TIPOS_ACCION,
-  TRIBU, TROFEOS,
+  ACCION, CAZADOR, COMBATE, COSTO_FIJO, DERIVADAS_BASE, ENEMIGO, LISTA_ENEMIGOS, LISTA_OPORTUNIDADES, OPORTUNIDAD,
+  TIPOS_ACCION, TRIBU, TROFEOS,
 } from '../catalogo'
 import { abrirCombate, casillaActual, cuantos } from '../comun'
+import type { AzarGuionizado } from '../azar'
+import * as jugador from '../jugador'
 import { derivadas } from '../jugador'
 import * as mundo from '../mundo'
 import { azares, conCasilla, partidaDePrueba, type Parcial } from '../pruebas/fabrica'
@@ -364,7 +366,10 @@ describe('vencer', () => {
   // Auditoria de la ola 2, ronda 1, hueco 3: con la lista vacia, `[trofeo]` y `[...lista, trofeo]`
   // dan lo mismo.
   test('con los trofeos de las otras familias ya ganados, vencer agrega el suyo y conserva los demas', () => {
-    for (const e of LISTA_ENEMIGOS.filter((x) => x.trofeo)) {
+    const conTrofeo = LISTA_ENEMIGOS.filter((x) => x.trofeo)
+    // Guarda propia (auditoria, ronda 2, hueco 3): una lista vacia pasaria sin afirmar nada.
+    expect(new Set(conTrofeo.map((e) => e.trofeo))).toEqual(new Set(TROFEOS))
+    for (const e of conTrofeo) {
       const otros = TROFEOS.filter((t) => t !== e.trofeo)
       const r = correr(enCombate(e.id, { vida: 1, jugador: { trofeos: otros } }), ATACAR, azares(e.botin.map((b) => b.min)))
       expect(r.partida.jugador.trofeos, e.id).toEqual([...otros, e.trofeo])
@@ -487,6 +492,20 @@ describe('aprovechar', () => {
     expect([r.partida.jugador.hambre, r.partida.jugador.sed]).toEqual([118, 118])
   })
 
+  // Auditoria de la ola 2, ronda 2, hueco 4: en el catalogo los dos topes valen siempre lo mismo,
+  // asi que la sed con el tope del hambre pasaba. Se simula derivadas con topes distintos.
+  test('el hambre sube hasta hambreMax y la sed hasta sedMax (derivadas simulada con topes distintos)', () => {
+    const o = comunes.find((x) => x.sube?.hambre && x.sube?.sed)!
+    const topes = { hambreMax: 100, sedMax: 150 }
+    const espia = vi.spyOn(jugador, 'derivadas').mockReturnValue({ ...DERIVADAS_BASE, ...topes })
+    const antes = { hambre: 90, sed: 130 }
+    const r = correr(enOportunidad(o.id, antes), APROVECHAR, azares([...(o.botin ?? []).map((b) => b.min), ...(o.riesgo ? [0] : [])]))
+    expect(espia).toHaveBeenCalled()
+    const esperado = [Math.min(topes.hambreMax, antes.hambre + o.sube!.hambre!), Math.min(topes.sedMax, antes.sed + o.sube!.sed!)]
+    expect(esperado).toEqual([topes.hambreMax, topes.sedMax])   // los dos llegan a su tope
+    expect([r.partida.jugador.hambre, r.partida.jugador.sed]).toEqual(esperado)
+  })
+
   test('el riesgo se tira siempre: si ya se tiene la enfermedad, se pide la probabilidad y no hay contrajo', () => {
     const o = comunes.find((x) => x.riesgo)!
     const azar = azares([...(o.botin ?? []).map((b) => b.min), 1])
@@ -607,27 +626,70 @@ describe('retarJefe', () => {
 })
 
 // Auditoria de la ola 2, ronda 1, hueco 5: ninguna prueba pasaba guion a la corriente `texto`, asi
-// que una variante fija pasaba igual. Cada suceso con variante lleva el crudo() de `texto`.
+// que una variante fija pasaba igual. Cada suceso con variante lleva el crudo() de `texto`. Ronda 2,
+// hueco 2: se fija tambien QUE se le pidio a la corriente (un crudo, no un entero acotado), porque
+// con el valor solo, `entero(0, 7)` daba el mismo 7.
+const pedidosDeTexto = (azar: Azares) => (azar.texto as AzarGuionizado).pedidos()
+
 describe('la variante sale de la corriente texto', () => {
   test('vencio', () => {
-    const r = correr(enCombate(COYOTE, { vida: 1 }), ATACAR, azares(ENEMIGO[COYOTE].botin.map((b) => b.min), [7]))
+    const azar = azares(ENEMIGO[COYOTE].botin.map((b) => b.min), [7])
+    const r = correr(enCombate(COYOTE, { vida: 1 }), ATACAR, azar)
     expect(r.sucesos).toContainEqual({ tipo: 'vencio', enemigo: COYOTE, variante: 7 })
+    expect(pedidosDeTexto(azar)).toEqual([{ tipo: 'crudo' }])
   })
 
   test('huyo', () => {
-    const r = correr(enCombate(COYOTE), HUIR, azares([1], [7]))
+    const azar = azares([1], [7])
+    const r = correr(enCombate(COYOTE), HUIR, azar)
     expect(r.sucesos).toEqual([{ tipo: 'huyo', enemigo: COYOTE, variante: 7 }])
+    expect(pedidosDeTexto(azar)).toEqual([{ tipo: 'crudo' }])
   })
 
   test('combate_inicio del reto al jefe', () => {
-    const r = correr(partidaDePrueba({ jugador: miembro(TRIBU.reputacionParaRetar) }), RETAR, azares([], [7]))
+    const azar = azares([], [7])
+    const r = correr(partidaDePrueba({ jugador: miembro(TRIBU.reputacionParaRetar) }), RETAR, azar)
     expect(r.sucesos).toContainEqual({ tipo: 'combate_inicio', enemigo: TRIBU.jefe, origen: 'tribu', variante: 7 })
+    expect(pedidosDeTexto(azar)).toEqual([{ tipo: 'crudo' }])
   })
 
   test('combate_inicio de la emboscada', () => {
-    const r = correr(enOportunidad(HUMO), APROVECHAR, azares([1], [7]))
+    const azar = azares([1], [7])
+    const r = correr(enOportunidad(HUMO), APROVECHAR, azar)
     expect(r.sucesos).toContainEqual({ tipo: 'combate_inicio', enemigo: TRIBU.emboscador, origen: 'oportunidad', variante: 7 })
+    expect(pedidosDeTexto(azar)).toEqual([{ tipo: 'crudo' }])
   })
+})
+
+// Auditoria de la ola 2, ronda 2, hueco 1: el contagio solo se ejercia por atacar. Aqui, por cada
+// otro golpe de vuelta (el factor cambia), cada enemigo que contagia y cuyo golpe con ESE factor
+// pasa el umbral: la tirada en 1 contagia y en 0 no.
+describe('el contagio en cada golpe de vuelta', () => {
+  const contagian = LISTA_ENEMIGOS.filter((e) => e.contagia)
+  const formas: { nombre: string; accion: Accion; factor: number; antes: number[]; jugador?: Parcial<Jugador> }[] = [
+    { nombre: 'disparar', accion: DISPARAR, factor: COMBATE.factorGolpe.disparar, antes: [], jugador: { inventario: { [COMBATE.arco]: 1 } } },
+    { nombre: 'cubrir', accion: CUBRIR, factor: COMBATE.factorGolpe.cubrir, antes: [] },
+    // La huida falla con la primera tirada en 0; la segunda es la del contagio.
+    { nombre: 'huida fallida', accion: HUIR, factor: COMBATE.factorGolpe.huidaFallida, antes: [0] },
+  ]
+  for (const f of formas) {
+    test(`${f.nombre}: con el golpe sobre el umbral, la tirada en 1 contagia y en 0 no`, () => {
+      const pasan = contagian.filter((e) => Math.floor(e.dano * f.factor) > COMBATE.danoMinimoContagio)
+      expect(pasan.length, f.nombre).toBeGreaterThan(2)
+      for (const e of pasan) {
+        for (const tirada of [1, 0]) {
+          const azar = azares([...f.antes, tirada])
+          const r = correr(enCombate(e.id, { vida: 1000, jugador: f.jugador }), f.accion, azar)
+          const donde = `${e.id}, tirada ${tirada}`
+          expect(r.partida.fase.tipo, donde).toBe('combate')
+          expect(azar.mundo.pedidos(), donde).toHaveLength(f.antes.length + 1)
+          expect(azar.mundo.pedidos().at(-1), donde).toEqual({ tipo: 'prob', p: e.contagia!.prob })
+          expect(r.partida.jugador.enfermedades, donde).toEqual(tirada === 1 ? [e.contagia!.enfermedad] : [])
+          expect(r.sucesos.some((s) => s.tipo === 'contrajo'), donde).toBe(tirada === 1)
+        }
+      }
+    })
+  }
 })
 
 describe('la forma de la pieza', () => {
