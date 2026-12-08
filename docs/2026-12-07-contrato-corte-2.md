@@ -1003,7 +1003,7 @@ enmendado en la lista anterior:
 
 Lo que una terminal pregunto y quien orquesta contesto. Vale como el resto de esta seccion.
 
-- **Buscar donde hay una migracion** (Mundo, 2026-12-08). Abre el combate de la migracion y NO toca la
+- **Buscar donde hay una migracion** (Mundo, 2026-12-08; ratificado por el dueno). Abre el combate de la migracion y NO toca la
   casilla: ni pide que no este agotada ni la agota, y no tira la tabla de busqueda ni usa su especial. La
   migracion no es contenido de la casilla (seccion 7). Si ademas hay un guardian, gana la migracion y el
   guardian sigue ahi para la siguiente busqueda. "Buscar agota la casilla siempre" se refiere a la
@@ -1023,9 +1023,10 @@ Lo que una terminal pregunto y quien orquesta contesto. Vale como el resto de es
 
 - **`pasivo` cuenta una vez por tipo de item** (Jugador, 2026-12-08): dos Mochilas dan energiaMax +50, no
   +100. El prototipo fijaba el maximo en 150 (`core/player.py:336`).
-- **Un ritual repetido se apila**, como en el prototipo (`main.py:978-986`): cada ritual agrega su entrada
-  a `bendiciones`, con su propio `restan`, y `derivadas` suma todas. Cambiarlo es balance, y el balance
-  esta fuera de este corte.
+- **Un ritual repetido NO se apila: se renueva.** Decision del dueno del 2026-12-08, que cambia al
+  prototipo (`main.py:978-986` agregaba otra entrada y el efecto se sumaba). Si la bendicion de ese ritual
+  ya esta activa, su `restan` vuelve al maximo y no se agrega otra entrada: en `bendiciones` hay a lo mas
+  una por id. La ofrenda se gasta igual y el suceso `ritual` se emite igual.
 - **Hipotermia con abrigo:** en el paso 4, antes del dano de las enfermedades, si hay abrigo equipado la
   hipotermia se quita y se emite `curo`. Ese turno ya no dana.
 - **Avisos:** `hambre_baja`, `sed_baja` y `nota_cronica` los emite `cerrarTurno` al final del paso 5, solo
