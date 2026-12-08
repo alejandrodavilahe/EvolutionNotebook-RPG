@@ -214,7 +214,7 @@ export type Suceso =
   | { tipo: 'encontro_comida'; hambre: number; variante: number }
   | { tipo: 'encontro_agua'; sed: number; variante: number }
   | { tipo: 'obtuvo'; item: ItemId; cantidad: number }
-  | { tipo: 'odre_relleno'; cantidad: number }
+  | { tipo: 'odre_relleno'; cantidad: number }            // las unidades de agua turbia que se AGREGARON
   | { tipo: 'mino'; item: ItemId; cantidad: number }
   | { tipo: 'mineral_sin_herramienta'; herramienta: ItemId }
   | { tipo: 'hallazgo_raro'; item: ItemId; cantidad: number }
@@ -284,7 +284,7 @@ export type Suceso =
   | { tipo: 'oportunidad_aprovechada'; oportunidad: OportunidadId }
   | { tipo: 'tribu_union' }
   | { tipo: 'emboscada'; enemigo: EnemigoId }
-  | { tipo: 'tribu_donacion'; reputacion: number }
+  | { tipo: 'tribu_donacion'; reputacion: number }        // la reputacion NUEVA, ya sumada (main.py:406)
   | { tipo: 'reto_jefe' }
   | { tipo: 'es_jefe' }
 
