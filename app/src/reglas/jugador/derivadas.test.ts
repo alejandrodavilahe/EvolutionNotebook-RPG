@@ -17,6 +17,10 @@ describe('T1.12 la energia maxima de la Mochila se guarda', () => {
     expect(derivadas(partidaDePrueba()).energiaMax).toBe(100)
   })
 
+  test('el pasivo cuenta una vez por tipo: dos Mochilas siguen dando 150', () => {
+    expect(derivadas(partidaDePrueba({ jugador: { inventario: { mochila_cuero: 2 } } })).energiaMax).toBe(150)
+  })
+
   test('descansar llena la energia hasta ese maximo', () => {
     const p = partidaDePrueba({
       jugador: { inventario: { mochila_cuero: 1 }, energia: 100 },

@@ -8,16 +8,24 @@ import type {
   Bendicion, Derivadas, Estadistica, HitoId, ItemId, Manejador, MotivoRechazo, Partida, Ranura, Suceso, TipoAccion,
 } from '../tipos'
 import { calcular } from './calculo'
-import { como } from './utiles'
+import { bajar, como } from './utiles'
 
 const TOPE: Record<Estadistica, keyof Derivadas> = {
   vida: 'vidaMax', hambre: 'hambreMax', sed: 'sedMax', energia: 'energiaMax', cordura: 'corduraMax',
 }
 
-// Sube (o, la cordura, baja) una estadistica con el tope de las derivadas de ese jugador.
+// Sube una estadistica hasta el tope de las derivadas de ese jugador, o la baja sin tope. Subir
+// NUNCA baja: si ya pasa del tope (hambre 120 de cuando se tenia al Zorro, y despues se domestico a
+// otro) se queda como esta. Bajar no recorta al tope de paso. La vida solo baja con `danar`.
 function cambiar(partida: Partida, cual: Estadistica, cantidad: number): Partida {
   if (cantidad === 0) return partida
-  return cambiarEstadistica(partida, cual, cantidad, calcular(partida.jugador)[TOPE[cual]] as number)
+  if (cantidad < 0) {
+    if (cual === 'vida') throw new Error('cambiar: la vida solo baja con danar')
+    return bajar(partida, cual, -cantidad)
+  }
+  const tope = calcular(partida.jugador)[TOPE[cual]] as number
+  if (partida.jugador[cual] >= tope) return partida
+  return cambiarEstadistica(partida, cual, cantidad, tope)
 }
 
 // Los hitos que anota una accion, leidos de HITOS_DE_ACCION: la regla no escribe ninguno a mano.
@@ -60,14 +68,17 @@ export function validarEquipar(partida: Partida, ranura: Ranura, item: ItemId | 
 // --- manejadores -------------------------------------------------------------------------------
 
 // Da el beneficio del nivel de campamento EN la casilla; en otra, el de la intemperie. Lo que
-// cuesta (hambre y sed) lo cobro el despachador.
+// cuesta (hambre y sed) lo cobro el despachador. Son dos sucesos (main.py:316 contra :318):
+// `descanso` con el nivel, en la casilla del campamento, y `descanso_intemperie` fuera.
 export const descansar: Manejador = (partida, _accion, azar) => {
   const nivel = nivelCampamentoAqui(partida)
   const da = DESCANSO[nivel].da
   let p = cambiar(partida, 'energia', da.energia)
   p = cambiar(p, 'vida', da.vida)
   p = cambiar(p, 'cordura', da.cordura)
-  return { partida: p, sucesos: [{ tipo: 'descanso', nivel, variante: azar.texto.crudo() }] }
+  const variante = azar.texto.crudo()
+  const suceso: Suceso = nivel === 0 ? { tipo: 'descanso_intemperie', variante } : { tipo: 'descanso', nivel, variante }
+  return { partida: p, sucesos: [suceso] }
 }
 
 // El suceso lleva el numero del catalogo, no lo que subio tras el tope (respuesta del 2026-12-08).
@@ -79,13 +90,17 @@ export const meditar: Manejador = (partida) => {
 
 // Un ritual repetido NO se apila: si su bendicion ya esta activa, su reloj vuelve al maximo y no
 // se agrega otra entrada (decision del dueno del 2026-12-08; el prototipo apilaba, main.py:978-986).
+// El turno del ritual no cuenta: el ritual gasta turno y el `iniciarTurno` de esa misma jugada ya
+// baja el reloj, asi que se deja en turnos + 1 para que dure los turnos del catalogo (en el
+// prototipo el ritual no pasaba turno, main.py:978-988 y core/player.py:190-196).
 export const ritual: Manejador = (partida, accion) => {
   const b = bendicionDe(como(accion, 'ritual').ofrenda)!
   const turnos = BENDICION[b.id].turnos
+  const restan = turnos + 1
   const actuales = partida.jugador.bendiciones
   const bendiciones = actuales.some((x) => x.id === b.id)
-    ? actuales.map((x) => (x.id === b.id ? { id: x.id, restan: turnos } : x))
-    : [...actuales, { id: b.id, restan: turnos }]
+    ? actuales.map((x) => (x.id === b.id ? { id: x.id, restan } : x))
+    : [...actuales, { id: b.id, restan }]
   return {
     partida: { ...partida, jugador: { ...partida.jugador, bendiciones } },
     sucesos: [{ tipo: 'ritual', bendicion: b.id, turnos }],

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { BENDICION, DESCANSO, DERIVADAS_BASE, ITEM, MEDITAR } from '../catalogo'
 import { azares, partidaDePrueba, type Parcial } from '../pruebas/fabrica'
 import type { Accion, ItemId, Partida, Resultado } from '../tipos'
-import { cobrar, costoDe, derivadas, manejadores, validar } from '.'
+import { cobrar, costoDe, derivadas, iniciarTurno, manejadores, validar } from '.'
 
 const CENTRO = partidaDePrueba().mundo.posicion
 const EN_CAMPAMENTO = (nivel: 1 | 2 | 3) => ({ campamento: { ...CENTRO, nivel } })
@@ -16,6 +16,13 @@ function jugar(p: Partida, accion: Accion, azar = azares([])): Resultado {
   const manejador = manejadores[accion.tipo]
   expect(manejador, `manejador de ${accion.tipo}`).toBeDefined()
   return manejador!(cobrar(p, costo), accion, azar)
+}
+
+// El manejador solo, sobre la partida que se le da: las pruebas de inmutabilidad lo llaman asi porque
+// `cobrar` ya copia la partida, y un manejador que la mutara mutaria la copia sin que se viera.
+function manejar(p: Partida, accion: Accion, azar = azares([])): Resultado {
+  expect(validar(p, accion), `validar(${accion.tipo})`).toBeNull()
+  return manejadores[accion.tipo]!(p, accion, azar)
 }
 
 function conItems(inventario: Partial<Record<ItemId, number>>, cambios: Parcial<Partida> = {}): Partida {
@@ -107,10 +114,20 @@ describe('consumir', () => {
     expect(r.partida.jugador.enfermedades).toEqual([])
   })
 
+  // El Zorro da 120 de hambre maxima; si despues se domestica a otro (el prototipo reemplaza al
+  // seguidor, main.py:518 y :609), el hambre se queda en 120 con tope 100. Comer no la baja.
+  test('subir nunca baja: el hambre por encima del tope se queda donde esta; lo demas sube', () => {
+    const r = jugar(conItems({ miel: 1 }, { jugador: { hambre: 120, sed: 50, cordura: 50 } }), { tipo: 'consumir', item: 'miel' })
+    expect(derivadas(r.partida).hambreMax).toBe(100)
+    expect(r.partida.jugador.hambre).toBe(120)
+    expect(r.partida.jugador.sed).toBe(60)
+    expect(r.partida.jugador.cordura).toBe(65)
+  })
+
   test('consumir no toca la partida que recibe', () => {
     const p = conItems({ miel: 1 }, { jugador: { hambre: 10 } })
     const antes = JSON.stringify(p)
-    jugar(p, { tipo: 'consumir', item: 'miel' })
+    expect(manejar(p, { tipo: 'consumir', item: 'miel' }).partida.jugador.hambre).toBeGreaterThan(10)
     expect(JSON.stringify(p)).toBe(antes)
   })
 })
@@ -133,6 +150,10 @@ describe('equipar', () => {
     expect(validar(p, { tipo: 'equipar', ranura: 'cabeza', item: 'casco_hueso' })).toBeNull()
   })
 
+  test('lo que ni se tiene ni es equipo: primero no_lo_tienes', () => {
+    expect(validar(conItems({}), { tipo: 'equipar', ranura: 'arma', item: 'fibra' })).toBe('no_lo_tienes')
+  })
+
   test('ponerse lo que ya se trae se acepta', () => {
     const p = conItems({ casco_hueso: 1 }, { jugador: { equipo: { cabeza: 'casco_hueso' } } })
     const r = jugar(p, { tipo: 'equipar', ranura: 'cabeza', item: 'casco_hueso' })
@@ -146,6 +167,14 @@ describe('equipar', () => {
     expect(r.sucesos).toEqual([{ tipo: 'desequipo', ranura: 'cabeza' }])
     expect(validar(r.partida, { tipo: 'equipar', ranura: 'cabeza' })).toBe('no_lo_tienes')
   })
+
+  test('equipar y desequipar no tocan la partida que reciben', () => {
+    const p = conItems({ casco_hueso: 1, lanza_caza: 1 }, { jugador: { equipo: { cabeza: 'casco_hueso' } } })
+    const antes = JSON.stringify(p)
+    expect(manejar(p, { tipo: 'equipar', ranura: 'arma', item: 'lanza_caza' }).partida.jugador.equipo.arma).toBe('lanza_caza')
+    expect(manejar(p, { tipo: 'equipar', ranura: 'cabeza' }).partida.jugador.equipo.cabeza).toBeUndefined()
+    expect(JSON.stringify(p)).toBe(antes)
+  })
 })
 
 describe('descansar', () => {
@@ -155,7 +184,14 @@ describe('descansar', () => {
     expect(r.partida.jugador.energia).toBe(10 + DESCANSO[0].da.energia)
     expect(r.partida.jugador.vida).toBe(50)
     expect(r.partida.jugador.cordura).toBe(40)
-    expect(r.sucesos).toEqual([{ tipo: 'descanso', nivel: 0, variante: 0 }])
+    expect(r.sucesos).toEqual([{ tipo: 'descanso_intemperie', variante: 0 }])
+  })
+
+  test('la variante de cada descanso sale de la corriente texto', () => {
+    const fuera = jugar(partidaDePrueba({ jugador: { energia: 10 } }), { tipo: 'descansar' }, azares([], [0.41]))
+    expect(fuera.sucesos).toEqual([{ tipo: 'descanso_intemperie', variante: 0.41 }])
+    const dentro = jugar(partidaDePrueba({ jugador: { energia: 10 }, mundo: EN_CAMPAMENTO(1) }), { tipo: 'descansar' }, azares([], [0.73]))
+    expect(dentro.sucesos).toEqual([{ tipo: 'descanso', nivel: 1, variante: 0.73 }])
   })
 
   test('en la casilla del campamento da lo de su nivel; en otra casilla, lo de la intemperie', () => {
@@ -166,7 +202,14 @@ describe('descansar', () => {
     expect(r.partida.jugador.cordura).toBe(70)
     expect(r.sucesos).toEqual([{ tipo: 'descanso', nivel: 2, variante: 0 }])
     const lejos = partidaDePrueba({ jugador: { energia: 0 }, mundo: { campamento: { x: 0, y: 0, nivel: 3 } } })
-    expect(jugar(lejos, { tipo: 'descansar' }).sucesos).toEqual([{ tipo: 'descanso', nivel: 0, variante: 0 }])
+    expect(jugar(lejos, { tipo: 'descansar' }).sucesos).toEqual([{ tipo: 'descanso_intemperie', variante: 0 }])
+  })
+
+  test('descansar no toca la partida que recibe', () => {
+    const p = partidaDePrueba({ jugador: { energia: 10, cordura: 50 }, mundo: EN_CAMPAMENTO(2) })
+    const antes = JSON.stringify(p)
+    expect(manejar(p, { tipo: 'descansar' }).partida.jugador.energia).toBeGreaterThan(10)
+    expect(JSON.stringify(p)).toBe(antes)
   })
 
   test('descansar siempre se puede en el mapa, aun sin energia', () => {
@@ -195,11 +238,19 @@ describe('meditar y rituales: en la casilla del campamento', () => {
     expect(validar(p, { tipo: 'ritual', ofrenda: 'ofrenda_lobo' })).toBe('fuera_del_campamento')
   })
 
+  test('meditar y el ritual no tocan la partida que reciben', () => {
+    const p = conItems({ ofrenda_lobo: 1 }, { jugador: { cordura: 50, bendiciones: [{ id: 'lobo', restan: 2 }] }, mundo: EN_CAMPAMENTO(1) })
+    const antes = JSON.stringify(p)
+    expect(manejar(p, { tipo: 'meditar' }).partida.jugador.hitos).toEqual(['medito'])
+    expect(manejar(p, { tipo: 'ritual', ofrenda: 'ofrenda_lobo' }).partida.jugador.bendiciones).toEqual([{ id: 'lobo', restan: BENDICION.lobo.turnos + 1 }])
+    expect(JSON.stringify(p)).toBe(antes)
+  })
+
   test('el ritual otorga la bendicion de su ofrenda, y la ofrenda la cobra el despachador', () => {
     const p = conItems({ ofrenda_lobo: 1 }, { mundo: EN_CAMPAMENTO(1) })
     expect(costoDe(p, { tipo: 'ritual', ofrenda: 'ofrenda_lobo' }).items).toEqual([{ item: 'ofrenda_lobo', cantidad: 1 }])
     const r = jugar(p, { tipo: 'ritual', ofrenda: 'ofrenda_lobo' })
-    expect(r.partida.jugador.bendiciones).toEqual([{ id: 'lobo', restan: BENDICION.lobo.turnos }])
+    expect(r.partida.jugador.bendiciones).toEqual([{ id: 'lobo', restan: BENDICION.lobo.turnos + 1 }])
     expect(r.partida.jugador.inventario).toEqual({})
     expect(r.sucesos).toEqual([{ tipo: 'ritual', bendicion: 'lobo', turnos: BENDICION.lobo.turnos }])
     expect(derivadas(r.partida).dano).toBe(DERIVADAS_BASE.dano + 8)
@@ -211,10 +262,33 @@ describe('meditar y rituales: en la casilla del campamento', () => {
     const primero = jugar(p, { tipo: 'ritual', ofrenda: 'ofrenda_lobo' })
     const conReloj = { ...primero.partida, jugador: { ...primero.partida.jugador, bendiciones: [{ id: 'bufalo' as const, restan: 4 }, { id: 'lobo' as const, restan: 2 }] } }
     const segundo = jugar(conReloj, { tipo: 'ritual', ofrenda: 'ofrenda_lobo' })
-    expect(segundo.partida.jugador.bendiciones).toEqual([{ id: 'bufalo', restan: 4 }, { id: 'lobo', restan: BENDICION.lobo.turnos }])
+    expect(segundo.partida.jugador.bendiciones).toEqual([{ id: 'bufalo', restan: 4 }, { id: 'lobo', restan: BENDICION.lobo.turnos + 1 }])
     expect(segundo.partida.jugador.inventario).toEqual({ ofrenda_bufalo: 1 })
     expect(segundo.sucesos).toEqual([{ tipo: 'ritual', bendicion: 'lobo', turnos: BENDICION.lobo.turnos }])
     expect(derivadas(segundo.partida).dano).toBe(DERIVADAS_BASE.dano + 8)
+  })
+
+  // Contrato, seccion 7: el turno del ritual no cuenta para su bendicion. El Lobo dura 8 turnos: tras
+  // el ritual y su iniciarTurno le quedan 8; el bono sigue en la 8a jugada que gasta turno despues
+  // del ritual y en la 9a ya no esta. Igual al renovar.
+  test('la bendicion dura los turnos del catalogo contados despues del ritual, tambien al renovar', () => {
+    const duracion = (bendiciones: Partida['jugador']['bendiciones']) => {
+      const p = conItems({ ofrenda_lobo: 1 }, { mundo: EN_CAMPAMENTO(1), jugador: { bendiciones } })
+      let q = iniciarTurno(jugar(p, { tipo: 'ritual', ofrenda: 'ofrenda_lobo' }).partida, azares([])).partida
+      const restanTrasElRitual = q.jugador.bendiciones.find((b) => b.id === 'lobo')?.restan
+      // El manejador de cada jugada ve las derivadas antes del iniciarTurno de esa jugada.
+      const dano: number[] = []
+      for (let jugada = 1; jugada <= BENDICION.lobo.turnos + 1; jugada++) {
+        dano.push(derivadas(q).dano)
+        q = iniciarTurno(q, azares([])).partida
+      }
+      return { restanTrasElRitual, dano }
+    }
+    const conBono = Array(BENDICION.lobo.turnos).fill(DERIVADAS_BASE.dano + 8)
+    for (const r of [duracion([]), duracion([{ id: 'lobo', restan: 1 }])]) {
+      expect(r.restanTrasElRitual).toBe(BENDICION.lobo.turnos)
+      expect(r.dano).toEqual([...conBono, DERIVADAS_BASE.dano])
+    }
   })
 
   test('lo que no es ofrenda se rechaza', () => {

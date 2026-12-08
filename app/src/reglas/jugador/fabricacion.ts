@@ -5,15 +5,12 @@
 // no casaba por pedir tres unidades. Aqui `idear` anota TODAS las que casan con el conjunto, de
 // 1 a 3 tipos, y `fabricar` verifica todo antes de consumir nada.
 
-import { ITEMS, LISTA_CONCEPTOS, LISTA_RECETAS, RECETA } from '../catalogo'
+import { IDEAR, ITEMS, LISTA_CONCEPTOS, LISTA_RECETAS, RECETA } from '../catalogo'
 import { anotarHito, cuantos, darItems, nivelCampamentoAqui } from '../comun'
 import type {
   ItemId, Jugador, Manejador, MotivoRechazo, Partida, Receta, RecetaId, Resultado, Suceso,
 } from '../tipos'
 import { como, gastarUso, quitar } from './utiles'
-
-// Contrato, seccion 6: el jugador pone de 1 a 3 tipos de item.
-const MAXIMO_DE_TIPOS = 3
 
 type Ingrediente = Receta['ingredientes'][number]
 type Herramienta = NonNullable<Receta['herramientas']>[number]
@@ -41,7 +38,7 @@ const ordenar = (items: readonly ItemId[]) => [...items].sort((a, b) => ITEMS.in
 const mismoConjunto = (a: readonly ItemId[], b: readonly ItemId[]) => a.length === b.length && a.every((x, i) => x === b[i])
 
 export function validarIdear(partida: Partida, items: readonly ItemId[]): MotivoRechazo | null {
-  if (items.length < 1 || items.length > MAXIMO_DE_TIPOS) return 'conjunto_invalido'
+  if (items.length < IDEAR.minimoDeTipos || items.length > IDEAR.maximoDeTipos) return 'conjunto_invalido'
   if (new Set(items).size !== items.length) return 'conjunto_invalido'
   if (items.some((i) => cuantos(partida, i) <= 0)) return 'conjunto_invalido'
   return null

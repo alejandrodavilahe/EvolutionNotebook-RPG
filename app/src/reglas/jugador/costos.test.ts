@@ -33,6 +33,10 @@ describe('costoDe de buscar: la eficiencia, la noche y la antorcha', () => {
     expect(costoDe(partidaDePrueba({ turno: 20 }), { tipo: 'buscar' }).energia).toBe(32)
   })
 
+  test('al atardecer (11 a 13) no hay recargo: solo de noche', () => {
+    for (const turno of [11, 12, 13]) expect(costoDe(partidaDePrueba({ turno }), { tipo: 'buscar' }).energia, `turno ${turno}`).toBe(25)
+  })
+
   test('con antorcha de noche no hay recargo', () => {
     const p = partidaDePrueba({ turno: NOCHE, jugador: { inventario: { antorcha: 1 }, usos: { antorcha: 1 } } })
     expect(costoDe(p, { tipo: 'buscar' }).energia).toBe(25)

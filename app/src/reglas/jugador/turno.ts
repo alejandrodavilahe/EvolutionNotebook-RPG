@@ -10,9 +10,6 @@ import type { Azares, Partida, Resultado, Suceso } from '../tipos'
 import { calcular } from './calculo'
 import { bajar, gastarUso, luzEncendida } from './utiles'
 
-// El seguidor que produce da una unidad (main.py:793-798); el catalogo no trae cantidad.
-const UNIDADES_QUE_PRODUCE = 1
-
 // Paso 1: se cobra el peso del equipo; si no alcanza, la energia queda en 0 (nunca rechaza).
 // Paso 2: sube el contador de turnos; bajan los relojes de bendiciones y, con la antorcha
 // encendida, sus usos; en la Era 2 la cordura baja. Ninguno de los dos depende de la Lanza de
@@ -57,8 +54,8 @@ export function cerrarTurno(partida: Partida, azar: Azares): Resultado {
     const toca = reloj >= produce.cadaTurnos
     p = { ...p, jugador: { ...p.jugador, seguidor: { id: seguidor.id, reloj: toca ? 0 : reloj } } }
     if (toca) {
-      p = darItems(p, produce.item, UNIDADES_QUE_PRODUCE)
-      sucesos.push({ tipo: 'seguidor_produjo', seguidor: seguidor.id, item: produce.item, cantidad: UNIDADES_QUE_PRODUCE })
+      p = darItems(p, produce.item, produce.cantidad)
+      sucesos.push({ tipo: 'seguidor_produjo', seguidor: seguidor.id, item: produce.item, cantidad: produce.cantidad })
     }
   }
 

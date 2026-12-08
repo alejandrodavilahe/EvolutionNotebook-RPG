@@ -33,6 +33,10 @@ describe('T1.20 una sola tabla para mutaciones y puntos', () => {
     expect(comprarMutacion(linaje({ puntos: 5000, mutaciones: ['ojos_buho'] }), 'ojos_buho')).toBe('mutacion_ya_adquirida')
   })
 
+  test('ya adquirida y sin puntos: primero mutacion_ya_adquirida', () => {
+    expect(comprarMutacion(linaje({ puntos: 0, mutaciones: ['ojos_buho'] }), 'ojos_buho')).toBe('mutacion_ya_adquirida')
+  })
+
   test('comprar no toca el linaje que recibe', () => {
     const l = linaje({ puntos: 1000, mutaciones: ['metabolismo'] })
     const antes = JSON.stringify(l)

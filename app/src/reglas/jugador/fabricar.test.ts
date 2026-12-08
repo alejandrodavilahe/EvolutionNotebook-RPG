@@ -184,6 +184,16 @@ describe('T1.07 ofrendas, Huerto, Forja y Trampa de Lazo producen lo suyo', () =
     expect(r.sucesos).toContainEqual({ tipo: 'era', era: 2, variante: 0 })
   })
 
+  test('la variante de fabrico y la de era salen de la corriente texto, en ese orden', () => {
+    const forja = jugar(listaPara(RECETA.forja_piedra), { tipo: 'fabricar', receta: 'forja_piedra' }, azares([], [0.21, 0.86]))
+    expect(forja.sucesos).toEqual([
+      { tipo: 'fabrico', receta: 'forja_piedra', variante: 0.21 },
+      { tipo: 'era', era: 2, variante: 0.86 },
+    ])
+    const cuchillo = jugar(listaPara(RECETA.cuchillo_oseo), { tipo: 'fabricar', receta: 'cuchillo_oseo' }, azares([], [0.37]))
+    expect(cuchillo.sucesos).toEqual([{ tipo: 'fabrico', receta: 'cuchillo_oseo', variante: 0.37 }])
+  })
+
   test('en la Era 2 la Forja se rechaza', () => {
     const p = { ...listaPara(RECETA.forja_piedra), era: 2 as const }
     expect(validar(p, { tipo: 'fabricar', receta: 'forja_piedra' })).toBe('era_incorrecta')
@@ -310,6 +320,14 @@ describe('T1.13 cada concepto tiene disparador', () => {
     expect(r.sucesos).toEqual([])
   })
 
+  test('revisarConceptos no toca la partida que recibe', () => {
+    const ideado = idear(conItems({ huesos: 1, fibra: 1 }), ['huesos', 'fibra']).partida
+    const p = { ...ideado, jugador: { ...ideado.jugador, hitos: ['fabrico_trampa_lazo' as const, 'medito' as const] } }
+    const antes = JSON.stringify(p)
+    expect(revisarConceptos(p).sucesos).not.toEqual([])
+    expect(JSON.stringify(p)).toBe(antes)
+  })
+
   test('al ganar un concepto se revisan los conjuntos ya ideados', () => {
     const ideado = idear(conItems({ huesos: 1, fibra: 1 }), ['huesos', 'fibra']).partida
     expect(ideado.jugador.recetasAnotadas).not.toContain('trampa_fosa')
@@ -353,6 +371,13 @@ describe('idear: las reglas del conjunto', () => {
     expect(r.partida.jugador.inventario).toEqual(p.jugador.inventario)
     const otraVez = idear(idear(conItems({ fibra: 1 }), ['fibra']).partida, ['fibra'])
     expect(otraVez.sucesos).toEqual([{ tipo: 'ideo_nada' }])
+  })
+
+  test('idear no toca la partida que recibe', () => {
+    const p = conItems({ huesos: 1, fibra: 1 })
+    const antes = JSON.stringify(p)
+    expect(manejadores.idear!(p, { tipo: 'idear', items: ['huesos', 'fibra'] }, azares([])).partida.jugador.recetasAnotadas).not.toEqual([])
+    expect(JSON.stringify(p)).toBe(antes)
   })
 
   test('el conjunto queda registrado una sola vez, en el orden de ITEMS', () => {
@@ -410,6 +435,15 @@ describe('fabricar: el orden de los rechazos y las alternativas', () => {
     expect(ambos.partida.jugador.usos).toEqual({})
     const ceramico = fabricar(conItems({ agua_turbia: 1, filtro_ceramico: 1 }, anotada), 'filtrar_agua')
     expect(ceramico.partida.jugador.usos).toEqual({ filtro_ceramico: ITEM.filtro_ceramico.usos! - 1 })
+  })
+
+  test('fabricar no toca la partida que recibe: ingredientes, usos del cuenco, hitos y era', () => {
+    for (const id of ['caldo_fortificante', 'trampa_lazo', 'forja_piedra'] as const) {
+      const p = listaPara(RECETA[id])
+      const antes = JSON.stringify(p)
+      expect(manejadores.fabricar!(p, { tipo: 'fabricar', receta: id }, azares([])).sucesos[0], id).toMatchObject({ tipo: 'fabrico' })
+      expect(JSON.stringify(p), id).toBe(antes)
+    }
   })
 
   test('fabricar no gasta turno ni toca hambre, sed ni energia', () => {

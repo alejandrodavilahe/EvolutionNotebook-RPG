@@ -1,6 +1,7 @@
 // Los pasos del turno que son de esta pieza (contrato, seccion 7): iniciarTurno (1 y 2) y
 // cerrarTurno (4 y 5).
 import { describe, expect, test } from 'vitest'
+import { azarGuionizado } from '../azar'
 import { AVISOS, BIOMA, BIOMAS, HIPOTERMIA, ITEM, VITALES } from '../catalogo'
 import { azares, partidaDePrueba, type Parcial } from '../pruebas/fabrica'
 import type { Partida } from '../tipos'
@@ -58,10 +59,15 @@ describe('iniciarTurno: peso del equipo, contador y bendiciones', () => {
     expect(r.sucesos).toEqual([{ tipo: 'bendicion_termino', bendicion: 'lobo' }])
   })
 
-  test('no toca la partida que recibe y no usa el azar', () => {
-    const p = partidaDePrueba({ era: 2, jugador: { inventario: { antorcha: 1 }, bendiciones: [{ id: 'lobo', restan: 2 }] } })
+  test('no toca la partida que recibe y no usa el azar: ni mundo ni texto', () => {
+    const p = partidaDePrueba({ era: 2, jugador: { inventario: { antorcha: 1 }, bendiciones: [{ id: 'lobo', restan: 2 }, { id: 'bufalo', restan: 1 }] } })
     const antes = JSON.stringify(p)
-    iniciarTurno(p, azares([]))
+    // Guiones con sobra: si se pidiera algo, la prueba cae por lo pedido y no porque se acabe el guion.
+    const azar = { mundo: azarGuionizado([0, 0, 0]), texto: azarGuionizado([0.5, 0.5, 0.5]) }
+    const r = iniciarTurno(p, azar)
+    expect(r.sucesos).toEqual([{ tipo: 'bendicion_termino', bendicion: 'bufalo' }])
+    expect(azar.mundo.pedidos()).toEqual([])
+    expect(azar.texto.pedidos()).toEqual([])
     expect(JSON.stringify(p)).toBe(antes)
   })
 })
@@ -150,6 +156,17 @@ describe('cerrarTurno: enfermedades y signos vitales', () => {
     const r = cerrarTurno(partidaDePrueba({ jugador: { vida: 10, hambre: 0, sed: 0 } }), azares([]))
     expect(r.partida.fase).toEqual({ tipo: 'muerto', causa: { tipo: 'hambre' } })
     expect(r.sucesos).toEqual([{ tipo: 'hambre_dano', vida: VITALES.vidaPorHambre }])
+  })
+
+  test('cerrarTurno no toca la partida que recibe', () => {
+    const p = enBioma(FRIOS[0], {
+      turno: AVISOS.notaCada,
+      jugador: { hambre: 0, sed: 0, vida: 100, enfermedades: ['infeccion'], seguidor: { id: 'bufalo', reloj: 9 } },
+    })
+    const antes = JSON.stringify(p)
+    const r = cerrarTurno(p, azares([1], [0.1, 0.2, 0.3]))
+    expect(r.sucesos.map((s) => s.tipo)).toEqual(['seguidor_produjo', 'dano_enfermedad', 'contrajo', 'hambre_dano', 'sed_dano', 'nota_cronica', 'hambre_baja', 'sed_baja'])
+    expect(JSON.stringify(p)).toBe(antes)
   })
 
   test('un turno sin nada que pase devuelve la misma partida', () => {
