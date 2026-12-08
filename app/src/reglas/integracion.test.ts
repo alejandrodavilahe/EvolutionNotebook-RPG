@@ -14,6 +14,7 @@ import {
 } from './catalogo'
 import { linajeInicial, nuevaPartida } from './partida'
 import { conCasilla, partidaDePrueba } from './pruebas/fabrica'
+import { narrar } from '../textos/narrar'
 import { CAMPOS_SUCESO, TIPOS_SUCESO } from './tipos'
 import type { Accion, Partida, Suceso } from './tipos'
 
@@ -71,6 +72,12 @@ function revisar(p: Partida, sucesos: Suceso[], rotulo: string, aFondo: boolean)
     expect(TIPOS_SUCESO, rotulo).toContain(s.tipo)
     const { tipo: _tipo, ...campos } = s
     expect(Object.keys(campos).sort(), `${rotulo}: campos de ${s.tipo}`).toEqual(Object.keys(CAMPOS_SUCESO[s.tipo]).sort())
+    // La frontera con Textos: lo que las reglas emiten de verdad se puede narrar en los dos idiomas.
+    for (const idioma of ['es', 'en'] as const) {
+      const texto = narrar(s, idioma)
+      expect(texto.trim().length, `${rotulo}: ${s.tipo} sin texto en ${idioma}`).toBeGreaterThan(0)
+      expect(texto, `${rotulo}: ${s.tipo} en ${idioma}`).not.toMatch(/[{}]|undefined|NaN|\[object|-0/)
+    }
   }
 }
 
