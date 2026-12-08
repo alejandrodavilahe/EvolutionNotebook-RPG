@@ -1081,6 +1081,32 @@ Lo que una terminal pregunto y quien orquesta contesto. Vale como el resto de es
   mal formado ("Lanza Caza", "Leopardo Nieves", "Enjambre Mosquitos", "Pasta Disenteria", "Ir a Pradera")
   se escribe bien, y las oraciones llevan su articulo. Los ids no cambian.
 
+### Respuestas durante la ola 2
+
+Contestadas por quien orquesta a Combate el 2026-12-08. La 5 espera la ratificacion del dueno.
+
+1. **Sucesos al vencer**, en este orden: `golpeo` o `disparo`, `vencio`, `trofeo` (si toca), un `obtuvo`
+   por renglon del botin con cantidad mayor a 0, `flechas_recuperadas` (solo si es mayor a 0), `es_jefe`.
+   El azar se pide como en el prototipo: un entero por renglon del botin y despues una probabilidad por
+   flecha disparada (`main.py:439-457`).
+2. **El golpe que mata no contagia.** Si el golpe recibido deja la vida en 0, no se tira el contagio (no
+   se pide la probabilidad y no hay `contrajo`): es la regla de la seccion 3.
+3. **`domesticar` con dos motivos:** sale `no_domesticable` antes que `enemigo_fuerte`.
+   `enemigo_fuerte` es vida >= vidaMax * umbral. Domesticar no recibe golpe de vuelta y no da botin ni
+   trofeo. El seguidor nace con `reloj: 0`.
+4. **`retarJefe`** emite `reto_jefe` y despues `combate_inicio`; la emboscada, `emboscada` y despues
+   `combate_inicio` (origen `oportunidad`). `donarTribu` no tiene tope: se acepta con 100 o mas.
+5. **El humo siendo ya miembro o jefe** se porta tal cual (`main.py:597-601`): la reputacion vuelve a
+   `reputacionInicial`, `jefe` no se toca, se emite `tribu_union` y el campamento se muda a la casilla.
+   Provisional: es del prototipo y castiga al jugador; queda para que el dueno lo ratifique o lo cambie.
+6. **Sucesos de `aprovechar`:** `oportunidad_aprovechada`, un `obtuvo` por renglon con cantidad mayor a
+   0, `contrajo` (si hubo), y despues lo del especial. Estado y azar en el orden del prototipo: botin,
+   sube, riesgo, especial (`main.py:569-617`). El riesgo se tira siempre y `contraer` decide. `sube` no
+   emite suceso.
+7. **La flecha que se recupera** es el item que cuesta `disparar` (`COSTO_FIJO.disparar.items`): se
+   recupera lo que se gasto. No hay dato nuevo en el catalogo.
+8. Al vencer, el hambre sube con el tope de `derivadas.hambreMax`.
+
 ### Lo que no se comprobo en la fase 0
 
 - Los moldes devuelven valores neutros: las pruebas del despachador usan manejadores de mentira. El turno
