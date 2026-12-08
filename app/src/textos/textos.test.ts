@@ -140,12 +140,144 @@ describe('11.5 contenido de los textos', () => {
   })
 
   // Contrato, seccion 8: el boton decia 80 y se cobraban 600. Un numero escrito en un texto se
-  // separa del catalogo; los numeros llegan como campo del suceso.
-  test('ningun texto escribe un numero a mano (fuera de `ui`, que es del corte 1)', () => {
+  // separa del catalogo; los numeros llegan como campo del suceso. En cifra no va en ningun texto;
+  // en letra, de uno a diez, no va en ninguna oracion ("de uno a tres materiales" repetia el
+  // limite de IDEAR). En un nombre si puede ir, y por eso las secciones de nombres no se miran.
+  // Lo que se escapa: "un" y "una", que son tambien el articulo y la prueba no los distingue del
+  // numero ("se gasto una unidad" pasa). Eso se lee a mano.
+  test('ningun texto escribe un numero a mano, ni en cifra ni en letra (fuera de `ui`, que es del corte 1)', () => {
     const malos: string[] = []
     for (const [donde, texto] of textos((s) => s !== 'ui')) {
       if (typeof texto === 'string' && /[0-9]/.test(texto)) malos.push(`${donde}: "${texto}"`)
     }
+    for (const [donde, texto] of textos((s) => s !== 'ui' && !NOMBRES.includes(s))) {
+      const palabra = NUMEROS_EN_LETRA[donde.slice(0, 2)].exec(String(texto))
+      if (palabra) malos.push(`${donde}: "${palabra[0]}" en "${texto}"`)
+    }
     expect(malos).toEqual([])
   })
+})
+
+// Las secciones cuyos textos son nombres (de un id del catalogo). Las demas son oraciones; una
+// seccion nueva cuenta como oracion hasta que se agregue aqui.
+const NOMBRES = [
+  'item', 'receta', 'enemigo', 'bioma', 'lugar', 'sendero', 'clima', 'oportunidad', 'enfermedad',
+  'concepto', 'trofeo', 'seguidor', 'bendicion', 'mutacion', 'arte', 'terreno', 'ranura', 'direccion',
+]
+
+// De uno a diez, como palabra entera (una letra pegada, acentuada o no, la hace otra palabra).
+const NUMEROS_EN_LETRA: Record<string, RegExp> = {
+  es: /(?<!\p{L})(?:uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)(?!\p{L})/iu,
+  en: /(?<!\p{L})(?:one|two|three|four|five|six|seven|eight|nine|ten)(?!\p{L})/iu,
+}
+
+// ---------------------------------------------------------------------------------------------
+// Los nombres: bien formados, y dentro de una oracion con su articulo
+// Decisiones del dueno, contrato seccion 15, "Respuestas durante la ola 1" (2026-12-08).
+// ---------------------------------------------------------------------------------------------
+
+// Los nombres que el prototipo escribia mal formados (falta la preposicion o el articulo dentro
+// del nombre, o lleva la que no es), con el texto del prototipo. El ingles no tenia ninguno: ahi
+// el nombre compuesto no pide preposicion ("Hunting Spear", "Snow Leopard").
+const MAL_FORMADOS: [seccion: string, id: string, prototipo: string][] = [
+  ['item', 'lanza_caza', 'Lanza Caza'],
+  ['receta', 'lanza_caza', 'Lanza Caza'],
+  ['item', 'pasta_disenteria', 'Pasta Disenter\u00eda'],
+  ['receta', 'pasta_disenteria', 'Pasta Disenter\u00eda'],
+  ['item', 'bejuco_guaco', 'Bejuco Guaco'],
+  ['enemigo', 'enjambre_mosquitos', 'Enjambre Mosquitos'],
+  ['enemigo', 'leopardo_nieves', 'Leopardo Nieves'],
+  ['enemigo', 'serpiente_cascabel', 'Serpiente Cascabel'],
+  ['mutacion', 'piel_gruesa', 'Piel Rinoceronte'],
+  ['bioma', 'pantano_manglar', 'Pantano Manglar'],
+  ['lugar', 'cascada_selva', 'Cascada de Selva'],
+  ['lugar', 'lago_taiga', 'Lago de Taiga'],
+  ['sendero', 'matorral_a_pradera', 'Ir a Pradera'],
+  ['sendero', 'pantano_a_sabana', 'Salir a Sabana'],
+  ['sendero', 'pantano_a_bosque', 'Ir a Bosque'],
+  ['sendero', 'sabana_a_pantano', 'Adentrarse al Pantano'],
+  ['sendero', 'pradera_a_bosque', 'Adentrarse al Bosque Templado'],
+  ['sendero', 'matorral_a_desierto', 'Adentrarse al Desierto'],
+]
+
+// El espanol pide el articulo segun el genero del nombre, y ese dato no existe. Por eso un nombre
+// dentro de una oracion va en uno de estos sitios, que no dependen del genero:
+//   - tras un determinante que sirve a los dos: "tu" ("tu Trampa de Lazo"); en ingles "the", "your";
+//   - entre parentesis, junto a un sustantivo que ya lleva el suyo ("tu rival (Jaguar)");
+//   - como etiqueta: tras dos puntos y cerrando la frase ("Aviso: Niebla Densa."), al inicio de la
+//     frase seguido de dos puntos ("Cabeza: Casco de Hueso."), o con su cantidad ("Fibra x3").
+// Dos excepciones con razon: en espanol la direccion y la bendicion llevan "el", "al" o "del",
+// porque todos sus ids lo piden (el norte, el sur, el este, el oeste; el Lobo, el Bufalo, el
+// Aguila); en ingles la direccion es adverbio y va sola ("You walk north").
+// No se miran los campos que no son un nombre: un numero, una lista de recetas, una causa (va tras
+// "Causa de muerte:"), un motivo de rechazo y un origen (son frases enteras).
+const NO_ES_NOMBRE: readonly ClaseCampo[] = ['numero', 'variante', 'lista:receta', 'causa', 'rechazo', 'origen']
+const DETERMINANTE: Record<string, RegExp> = {
+  es: /(?:^|\s)[Tt]u $/,
+  en: /(?:^|\s)(?:[Tt]he|[Yy]our) $/,
+}
+const EXCEPCION: Record<string, Partial<Record<ClaseCampo, RegExp>>> = {
+  es: { direccion: /(?:^|\s)(?:el|al) $/, bendicion: /(?:^|\s)del $/ },
+  en: { direccion: /$/ },
+}
+
+function sinArticulo(idioma: string, clase: ClaseCampo, antes: string, despues: string): boolean {
+  if (DETERMINANTE[idioma].test(antes)) return false
+  if (EXCEPCION[idioma][clase]?.test(antes)) return false
+  if (antes.endsWith('(') && despues.startsWith(')')) return false
+  if (antes.endsWith(': ') && /^(?:[.!?]|$)/.test(despues)) return false
+  if (/(?:^|[.!?] )$/.test(antes) && despues.startsWith(':')) return false
+  if (despues.startsWith(' x{')) return false
+  return true
+}
+
+describe('los nombres', () => {
+  test('ningun texto escribe un nombre como lo traia mal formado el prototipo', () => {
+    const malos: string[] = []
+    for (const [seccion, id, prototipo] of MAL_FORMADOS) {
+      if (!(id in (es as Record<string, Seccion>)[seccion])) malos.push(`no existe es.${seccion}.${id}`)
+      for (const [donde, texto] of textos((s) => s !== 'ui')) {
+        if (donde.startsWith('es.') && String(texto).includes(prototipo)) malos.push(`${donde}: "${prototipo}"`)
+      }
+    }
+    expect(malos).toEqual([])
+  })
+
+  test('un nombre dentro de una oracion lleva su articulo o va como etiqueta', () => {
+    const malos: string[] = []
+    for (const idioma of Object.keys(IDIOMAS)) {
+      for (const tipo of TIPOS_SUCESO) {
+        const campos = CAMPOS_SUCESO[tipo] as Record<string, ClaseCampo>
+        for (const texto of variantesDe(IDIOMAS[idioma].suceso[tipo])) {
+          if (typeof texto !== 'string') continue
+          for (const m of texto.matchAll(PARAMETRO)) {
+            const clase = campos[m[1]]
+            if (clase === undefined || NO_ES_NOMBRE.includes(clase)) continue
+            const antes = texto.slice(0, m.index)
+            const despues = texto.slice((m.index ?? 0) + m[0].length)
+            if (sinArticulo(idioma, clase, antes, despues)) malos.push(`${idioma}.suceso.${tipo}: "${texto}"`)
+          }
+        }
+      }
+    }
+    expect(malos).toEqual([])
+  })
+})
+
+// ---------------------------------------------------------------------------------------------
+// Dos sucesos cuyo campo es lo que los distingue (auditoria de 4a6a067): la era a la que se llega
+// y el nivel del campamento donde se descansa. Una variante que no los nombra dice menos que el
+// suceso.
+// ---------------------------------------------------------------------------------------------
+
+test('cada variante de `era` nombra la era, y cada una de `descanso` el nivel del campamento', () => {
+  const malos: string[] = []
+  for (const [idioma, porSeccion] of Object.entries(IDIOMAS)) {
+    for (const [tipo, campo] of [['era', 'era'], ['descanso', 'nivel']]) {
+      for (const [i, texto] of variantesDe(porSeccion.suceso[tipo]).entries()) {
+        if (!String(texto).includes(`{${campo}}`)) malos.push(`${idioma}.suceso.${tipo}[${i}]`)
+      }
+    }
+  }
+  expect(malos).toEqual([])
 })

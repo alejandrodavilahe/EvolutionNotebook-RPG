@@ -148,7 +148,19 @@ describe('defecto 1: el texto no vive en las reglas', () => {
     expect(narrar({ tipo: 'ideo', recetas: ['antorcha', 'odre'] }, 'en'))
       .toBe('Eureka! You note it down in the notebook: Torch, Waterskin.')
     expect(narrar({ tipo: 'murio', causa: { tipo: 'enemigo', enemigo: 'coyote' } }, 'en'))
-      .toBe('You are dead. Cause of death: Savagely killed by Coyote.')
+      .toBe('You are dead. Cause of death: Savagely killed by the Coyote.')
+  })
+
+  // `dano_enfermedad` puede llegar con vida 0 (respuesta de Orquestador durante la ola 1): su
+  // texto tiene que leerse bien, sin un "(Vida -0)".
+  test('el dano de una enfermedad que llega con vida 0 no pinta un 0 ni un -0', () => {
+    for (const enfermedad of CLAVES_DE_TEXTO.enfermedad) {
+      for (const i of IDIOMAS) {
+        const texto = narrar({ tipo: 'dano_enfermedad', enfermedad, vida: 0 } as Suceso, i)
+        expect(texto, `${i} ${enfermedad}`).not.toBe('')
+        expect(texto, `${i} ${enfermedad}`).not.toMatch(/(?<![0-9])-?0(?![0-9])/)
+      }
+    }
   })
 
   test('la variante es el resto de la division, tambien con el crudo mas grande', () => {
@@ -177,9 +189,15 @@ describe('defecto 1: el texto no vive en las reglas', () => {
     }
   })
 
-  // La otra mitad: lo que se muestra no se escribe en reglas/. El espanol del prototipo lleva
-  // acentos, enes y signos de apertura; el codigo de reglas/ (sin comentarios) es ASCII.
-  test('el codigo de reglas/ no trae texto en espanol para mostrar', () => {
+  // La otra mitad: lo que se muestra no se escribe en reglas/. Esta prueba no reconoce el espanol:
+  // busca lo que lo delataba en el prototipo (acentos, enes, signos de apertura) en el codigo sin
+  // comentarios. Una frase sin nada de eso ("Te faltan materiales") pasa.
+  // Y da dos falsos positivos conocidos, que reporta aunque no son texto para el jugador:
+  //   - un comentario al final de una linea sin espacio antes o despues de las barras
+  //     (`x = 1 //con acento` o `x = 1// con acento`): no se quita, y su acento se cuenta;
+  //   - el mensaje de un `throw new Error('...')` con acento, que es para quien programa.
+  // Los dos se arreglan en el codigo: un espacio a cada lado de las barras, y el mensaje sin acento.
+  test('el codigo de reglas/, quitando comentarios, no trae acentos, enes ni signos de apertura', () => {
     const RAIZ = join(__dirname, '..', 'reglas')
     const archivos = (carpeta: string): string[] => readdirSync(carpeta, { withFileTypes: true }).flatMap((e) => {
       const ruta = join(carpeta, e.name)
