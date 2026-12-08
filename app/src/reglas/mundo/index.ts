@@ -1,62 +1,46 @@
-// MOLDE de la pieza Mundo y exploracion (terminal 2). Al abrir la terminal, esta carpeta es
-// suya. Valores neutros: compila y corre, y todavia no hace nada.
+// La pieza Mundo y exploracion (terminal 2): generar el mapa, mover y lo que se ve, buscar con su
+// tabla y su sesgo, casillas que se agotan, minar, rellenar el odre, senderos, lugares y viajar,
+// clima, campamento, trampas, huerto y migraciones.
 //
-// Reglas del molde (contrato, seccion 9):
-// - `manejadores` solo lleva las acciones YA escritas. Una accion sin manejador la rechaza el
-//   despachador con `no_implementado`, antes de cobrar.
+// Reglas de la pieza (contrato, secciones 3, 9 y 15):
+// - `manejadores` es un objeto comun (no se congela) y solo lleva las acciones escritas.
 // - Un manejador nunca rechaza: lo que impide la jugada va en `validar`.
 // - `validar` NO revisa nada que sea costo (energia o items de costos.ts): eso es del despachador.
 // - Esta pieza puede LEER `derivadas` de jugador/. No importa combate/.
 
-import { LADO_MAPA } from '../catalogo'
-import type {
-  Accion, Azar, Azares, BiomaId, Casilla, Desenlace, EnemigoId, Manejador, MotivoRechazo, Mundo,
-  OrigenCombate, Partida, Resultado, TipoAccion,
-} from '../tipos'
+import type { Accion, Manejador, MotivoRechazo, Partida, TipoAccion } from '../tipos'
+import {
+  colocarTrampa, cosechar, fundarCampamento, mejorarCampamento, mover, plantarHuerto, recogerTrampa,
+  validarColocar, validarCosechar, validarFundar, validarMejorar, validarMover, validarPlantar,
+  validarRecoger, viajar,
+} from './acciones'
+import { buscar, validarBuscar } from './buscar'
 
-export const manejadores: Partial<Record<TipoAccion, Manejador>> = {}
+export { alTerminarCombate, avanzarMundo } from './avance'
+export { actualizarVista, generarMundo } from './mapa'
 
-export function validar(_partida: Partida, _accion: Accion): MotivoRechazo | null {
-  return null
+export const manejadores: Partial<Record<TipoAccion, Manejador>> = {
+  mover,
+  buscar,
+  viajar,
+  fundarCampamento,
+  mejorarCampamento,
+  colocarTrampa,
+  recogerTrampa,
+  plantarHuerto,
+  cosechar,
 }
 
-// Paso 3 del turno: clima y huertos cada turno; trampas y migraciones cuando el turno, ya
-// incrementado por `iniciarTurno`, es par. El dano del clima pasa por `danar`.
-export function avanzarMundo(partida: Partida, _azar: Azares): Resultado {
-  return { partida, sucesos: [] }
-}
-
-// Un mundo completo y nuevo para ese bioma. Recibe SOLO la corriente `mundo`. Posicion en el
-// centro; la casilla de salida es llanura, sin especial, agotada y vista; clima en calma; sin
-// campamento ni migraciones. `viajar` a otro bioma lo llama igual: el campamento se pierde.
-export function generarMundo(bioma: BiomaId, _azar: Azar): Mundo {
-  const lado = LADO_MAPA
-  const centro = Math.floor(lado / 2)
-  const casillas: Casilla[] = Array.from({ length: lado * lado }, () => (
-    { terreno: 'llanura', vista: false, agotada: false }
-  ))
-  casillas[centro * lado + centro] = { terreno: 'llanura', vista: true, agotada: true }
-  return {
-    bioma, lado, casillas,
-    posicion: { x: centro, y: centro },
-    clima: { estado: 'calma' },
-    migraciones: [],
+export function validar(partida: Partida, accion: Accion): MotivoRechazo | null {
+  switch (accion.tipo) {
+    case 'mover': return validarMover(partida, accion.direccion)
+    case 'buscar': return validarBuscar(partida)
+    case 'fundarCampamento': return validarFundar(partida)
+    case 'mejorarCampamento': return validarMejorar(partida)
+    case 'colocarTrampa': return validarColocar(partida, accion.item)
+    case 'recogerTrampa': return validarRecoger(partida)
+    case 'plantarHuerto': return validarPlantar(partida)
+    case 'cosechar': return validarCosechar(partida)
+    default: return null
   }
-}
-
-// Marca `vista` lo que queda a VISION_BASE + busqueda del jugador. El despachador la llama
-// despues de cada accion aceptada, y `nuevaPartida` al nacer.
-export function actualizarVista(partida: Partida): Partida {
-  return partida
-}
-
-// Lo llama combate/ cuando un combate termina, ANTES de volver la fase a `mapa`. Es el unico
-// sitio que decide que le pasa al mapa:
-//   victoria sobre un guardian         -> la casilla queda agotada (si se huye, no)
-//   victoria o domesticar, migracion   -> esa migracion sale de la lista
-// Con origen `busqueda` no hace nada: buscar ya agoto la casilla al abrir el combate.
-export function alTerminarCombate(
-  partida: Partida, _origen: OrigenCombate, _enemigo: EnemigoId, _desenlace: Desenlace,
-): Partida {
-  return partida
 }
