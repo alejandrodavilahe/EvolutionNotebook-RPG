@@ -323,6 +323,19 @@ describe('T1.13 cada concepto tiene disparador', () => {
   })
 })
 
+// Criterio 11.1 del contrato. La mitad de fabricar, receta por receta, es T1.06.
+describe('11.1 cada receta se puede fabricar', () => {
+  test('idear con el conjunto de sus ingredientes, sabiendo su concepto, revela cada receta', () => {
+    for (const receta of LISTA_RECETAS) {
+      const p = listaPara(receta)
+      const sinAnotar = { ...p, jugador: { ...p.jugador, recetasAnotadas: [] } }
+      const r = idear(sinAnotar, conjuntoDe(receta))
+      expect(r.partida.jugador.recetasAnotadas, receta.id).toContain(receta.id)
+      expect(validar(r.partida, { tipo: 'fabricar', receta: receta.id }), receta.id).toBeNull()
+    }
+  })
+})
+
 describe('idear: las reglas del conjunto', () => {
   test('de 1 a 3 tipos distintos, y de cada uno al menos una unidad', () => {
     const p = conItems({ huesos: 1, fibra: 1, piel: 1, grasa: 1 })

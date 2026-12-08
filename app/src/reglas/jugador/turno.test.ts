@@ -80,7 +80,8 @@ describe('T1.16 la hipotermia: biomas frios por dato y abrigo por dato', () => {
 
   test('en un bioma que no es frio no se tira', () => {
     for (const bioma of BIOMAS.filter((b) => !BIOMA[b].frio)) {
-      const azar = azares([])
+      // Un valor de sobra: una tirada indebida tiene que llegar a la afirmacion, no tronar el guion.
+      const azar = azares([0])
       cerrarTurno(enBioma(bioma), azar)
       expect(azar.mundo.pedidos(), bioma).toEqual([])
     }
@@ -92,7 +93,7 @@ describe('T1.16 la hipotermia: biomas frios por dato y abrigo por dato', () => {
       jugador: { inventario: { casco_hueso: 1, botas_piel: 1 }, equipo: { cabeza: 'casco_hueso', pies: 'botas_piel' } },
     }), cascoYBotas)
     expect(cascoYBotas.mundo.pedidos()).toHaveLength(1)
-    const abrigo = azares([])
+    const abrigo = azares([0])
     cerrarTurno(enBioma('tundra', { jugador: { inventario: { abrigo_basico: 1 }, equipo: { cuerpo: 'abrigo_basico' } } }), abrigo)
     expect(abrigo.mundo.pedidos()).toEqual([])
   })
@@ -108,7 +109,7 @@ describe('T1.16 la hipotermia: biomas frios por dato y abrigo por dato', () => {
   })
 
   test('si ya se tiene, no se vuelve a tirar', () => {
-    const azar = azares([])
+    const azar = azares([0])
     cerrarTurno(enBioma('tundra', { jugador: { enfermedades: ['hipotermia'] } }), azar)
     expect(azar.mundo.pedidos()).toEqual([])
   })
