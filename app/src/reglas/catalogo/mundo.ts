@@ -99,7 +99,8 @@ export const MIGRACION = {
 // O sea que un clima de duracion n dana n - 1 veces, y uno de duracion 1 no dana nunca.
 export const CLIMA_REGLAS = {
   probInicio: 0.08,
-  // Por nivel de resguardo: 0 es a la intemperie o fuera de la casilla del campamento.
+  // Por nivel de resguardo: 0 es a la intemperie o fuera de la casilla del campamento. Con nivel
+  // 1 o mas el golpe, si lo hay, solo quita vida (suceso `clima_dano_leve`): una prueba lo vigila.
   dano: [
     { vida: 15, energia: 15 },
     { vida: 5, energia: 0 },

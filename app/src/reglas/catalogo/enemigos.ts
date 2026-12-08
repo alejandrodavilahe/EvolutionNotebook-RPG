@@ -80,7 +80,7 @@ const SEGUIDORES_LISTA: Seguidor[] = [
   { id: 'lobo', bono: { defensa: 10 } },
   { id: 'zorro', bono: { hambreMax: 20, sedMax: 20 } },
   { id: 'lince', bono: { busqueda: 0.5 } },
-  { id: 'bufalo', produce: { item: 'carne_asada', cadaTurnos: 10 } },
+  { id: 'bufalo', produce: { item: 'carne_asada', cantidad: 1, cadaTurnos: 10 } },
   { id: 'cazador_leal', bono: { dano: 10 } },
 ]
 export const SEGUIDOR = Object.fromEntries(SEGUIDORES_LISTA.map((s) => [s.id, s])) as Record<SeguidorId, Seguidor>
