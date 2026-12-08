@@ -502,5 +502,26 @@
     "reputacion_insuficiente": "",
     "puntos_insuficientes": "",
     "mutacion_ya_adquirida": ""
+  },
+  "aviso_clima": {
+    "lluvia_torrencial": "",
+    "sequia_extrema": "",
+    "tormenta_electrica": "",
+    "tormenta_arena": "",
+    "ventisca_nieve": "",
+    "incendio_forestal": "",
+    "niebla_densa": "",
+    "tormenta_polar": "",
+    "lluvia_acida": "",
+    "lluvia_ceniza": "",
+    "ventisca_hielo": ""
+  },
+  "descripcion_oportunidad": {
+    "restos_frescos": "",
+    "arbol_frutal": "",
+    "humo_horizonte": "",
+    "cazador_herido": "",
+    "ruinas_campamento": "",
+    "colmena_silvestre": ""
   }
 }

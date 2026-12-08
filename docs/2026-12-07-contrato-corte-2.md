@@ -1043,6 +1043,16 @@ Lo que una terminal pregunto y quien orquesta contesto. Vale como el resto de es
 - **`conjuntosIdeados`:** un conjunto ya ideado no se guarda otra vez, y cada conjunto se guarda ordenado
   por el orden de `ITEMS`.
 
+- **`odre_relleno.cantidad`** (Textos, 2026-12-08) son las unidades de agua turbia que se agregaron, no
+  el total que queda. Si el odre ya estaba lleno no se emite.
+- **`tribu_donacion.reputacion`** es la reputacion nueva, ya sumada, como decia el prototipo
+  (`main.py:406`).
+- **Dos secciones de texto nuevas**, al final de `CLAVES_DE_TEXTO`: `aviso_clima.<clima>`, el aviso propio
+  de cada clima (`core/world.py:125-137`), y `descripcion_oportunidad.<oportunidad>`
+  (`core/world.py:45-51`). La funcion de Textos las usa al pintar `clima_aviso` y `avisto_oportunidad`. Con
+  ellas son 24 secciones mas `ui`.
+- **Erratas "Eregir" y "Adversion":** eran textos de pantalla; no tienen clave en este corte.
+
 ### Lo que no se comprobo en la fase 0
 
 - Los moldes devuelven valores neutros: las pruebas del despachador usan manejadores de mentira. El turno
