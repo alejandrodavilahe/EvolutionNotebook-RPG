@@ -1021,6 +1021,28 @@ Lo que una terminal pregunto y quien orquesta contesto. Vale como el resto de es
 - **Orden dentro de `avanzarMundo`:** trampas y migraciones (turno par), despues clima, despues huertos,
   como el prototipo (`main.py:729-790`). Si el clima mata, lo que sigue no corre.
 
+- **`pasivo` cuenta una vez por tipo de item** (Jugador, 2026-12-08): dos Mochilas dan energiaMax +50, no
+  +100. El prototipo fijaba el maximo en 150 (`core/player.py:336`).
+- **Un ritual repetido se apila**, como en el prototipo (`main.py:978-986`): cada ritual agrega su entrada
+  a `bendiciones`, con su propio `restan`, y `derivadas` suma todas. Cambiarlo es balance, y el balance
+  esta fuera de este corte.
+- **Hipotermia con abrigo:** en el paso 4, antes del dano de las enfermedades, si hay abrigo equipado la
+  hipotermia se quita y se emite `curo`. Ese turno ya no dana.
+- **Avisos:** `hambre_baja`, `sed_baja` y `nota_cronica` los emite `cerrarTurno` al final del paso 5, solo
+  si sigue vivo, con el turno ya incrementado y los numeros de `AVISOS` (`main.py:736-743`, `:804-807`).
+  Los tres llevan variante.
+- **`medito.cordura`** lleva el numero del catalogo, igual que los demas numeros nominales.
+- **Una enfermedad que no quita vida** (la disenteria) emite igual su `dano_enfermedad`, con `vida: 0`:
+  el suceso dice que la enfermedad actuo. El texto de ese suceso tiene que leerse bien con 0.
+- **Riesgo al consumir:** la probabilidad se tira siempre y `contraer` decide si hubo contagio, como el
+  prototipo (`main.py:268`). La hipotermia, en cambio, solo se tira si no se tiene y no hay abrigo
+  (`main.py:747-748`).
+- **Orden de los rechazos de `fabricar`:** `receta_no_anotada`, `era_incorrecta`, `faltan_materiales`,
+  `falta_herramienta` y al final el campamento (`sin_campamento`, `fuera_del_campamento`,
+  `campamento_insuficiente`).
+- **`conjuntosIdeados`:** un conjunto ya ideado no se guarda otra vez, y cada conjunto se guarda ordenado
+  por el orden de `ITEMS`.
+
 ### Lo que no se comprobo en la fase 0
 
 - Los moldes devuelven valores neutros: las pruebas del despachador usan manejadores de mentira. El turno
