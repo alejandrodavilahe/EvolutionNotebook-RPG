@@ -105,6 +105,13 @@ describe('atacar', () => {
     expect(azar.mundo.pedidos()).toEqual([])
   })
 
+  // main.py:426: "if current_enemy["hp"] <= 0".
+  test('el enemigo cae cuando su vida llega exactamente a 0', () => {
+    const r = correr(enCombate(COYOTE, { vida: derivadas(partidaDePrueba()).dano }), ATACAR, azares(ENEMIGO[COYOTE].botin.map((b) => b.min)))
+    expect(r.sucesos.map((s) => s.tipo)).toContain('vencio')
+    expect(r.partida.fase).toEqual({ tipo: 'mapa' })
+  })
+
   test('el golpe que entra es al menos 1, y uno de 1 no tira el contagio', () => {
     const p = enCombate(RANA, { vida: 1000, jugador: { mutaciones: ['piel_gruesa'] } })
     expect(Math.floor(ENEMIGO[RANA].dano * COMBATE.factorGolpe.atacar) - derivadas(p).defensa).toBeLessThanOrEqual(0)
