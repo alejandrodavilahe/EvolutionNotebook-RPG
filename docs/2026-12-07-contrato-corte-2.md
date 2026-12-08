@@ -1107,6 +1107,29 @@ Contestadas por quien orquesta a Combate el 2026-12-08. La 5 espera la ratificac
    recupera lo que se gasto. No hay dato nuevo en el catalogo.
 8. Al vencer, el hambre sube con el tope de `derivadas.hambreMax`.
 
+### Lo que encontro la auditoria de la ola 2 (ronda 1, 2026-12-08)
+
+Tres revisores independientes (codigo contra contrato, calidad de pruebas, frontera) y un segundo
+lector que intento refutar cada lote. Volvieron los seis.
+
+- **`cambiarEstadistica` por encima del tope** (medio, de la base): subir una estadistica que ya
+  pasaba del tope la bajaba (hambre 118, tope 100, "sube 15" daba 100). Se alcanza al reemplazar
+  al seguidor Zorro. Corregido en `comun.ts` (`ddce361`): subir nunca baja y bajar no recorta al
+  tope. Esa correccion la hizo quien orquesta y no tuvo segundo lector.
+- **Cinco huecos de pruebas en `combate/`** (dos altos, tres medios), devueltos a la terminal: el
+  contagio y el riesgo que NO ocurren, el trofeo sobre una lista con otro, el orden
+  `flechas_recuperadas` antes de `es_jefe`, y la variante leida de la corriente `texto`.
+- **Sin defectos en el codigo de `combate/`** contra el encargo, el contrato y el prototipo.
+
+Quedan para el dueno, sin decidir:
+
+- **Campamento sobre trampa o huerto.** Unirse a la tribu pone el campamento en la casilla donde se
+  esta, tenga lo que tenga; la regla "una casilla guarda a lo mas una de tres cosas" solo la hacen
+  cumplir fundar, colocar y plantar. Hoy pueden convivir.
+- **El reloj del seguidor recien llegado.** Domesticar y aprovechar gastan turno, asi que el cierre
+  de esa misma jugada ya cuenta 1: el bufalo produce a los 9 turnos siguientes, no a los 10. Es el
+  mismo caso que el ritual, que se resolvio con "el turno del ritual no cuenta".
+
 ### Lo que no se comprobo en la fase 0
 
 - Los moldes devuelven valores neutros: las pruebas del despachador usan manejadores de mentira. El turno
