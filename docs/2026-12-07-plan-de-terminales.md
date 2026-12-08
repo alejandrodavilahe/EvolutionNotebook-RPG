@@ -75,8 +75,8 @@ dueno antes de construir.
    `en.json`.
 3. **Tres moldes, no dos:** `jugador/index.ts`, `mundo/index.ts` y `combate/index.ts`, los tres ya
    cableados en `aplicar.ts`. Asi la terminal de la ola 2 no necesita tocar el despachador.
-4. **Los moldes devuelven valores neutros, no solo rechazos.** Los manejadores rechazan con
-   `no_implementado`. Las demas funciones exportadas devuelven lo minimo que deja compilar y correr a la
+4. **Los moldes devuelven valores neutros, no solo rechazos.** La tabla de manejadores nace vacia y el
+   despachador rechaza con `no_implementado` la accion que no tenga manejador (contrato, seccion 15). Las demas funciones exportadas devuelven lo minimo que deja compilar y correr a la
    otra pieza: `costoDe` devuelve costo cero, `cobrar` y `revisarConceptos` devuelven la partida igual,
    `derivadas` devuelve los valores base del catalogo, `actualizarVista` devuelve la partida igual y
    `generarMundo` un mapa plano de llanura.

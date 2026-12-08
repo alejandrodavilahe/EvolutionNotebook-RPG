@@ -8,8 +8,9 @@ import { attachNavigation, type InputMode } from './nav'
 // las reglas reales del juego llegan en el corte 2, portadas de core/*.py con pruebas.
 
 type Lang = 'es' | 'en'
-type TextKey = keyof typeof es
-const TEXTOS: Record<Lang, Record<TextKey, string>> = { es, en }
+// Los textos van por secciones (contrato del corte 2, seccion 9). Esta pantalla solo usa `ui`.
+type TextKey = keyof typeof es.ui
+const TEXTOS: Record<Lang, Record<TextKey, string>> = { es: es.ui, en: en.ui }
 const ACHIEVEMENT = 'ACH_WIN_ONE_GAME' // logro de Spacewar (AppID 480, el de pruebas de Steam)
 
 function Bar({ label, value, kind }: { label: string; value: number; kind: string }) {

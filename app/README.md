@@ -13,6 +13,17 @@ la herramienta queda confirmada: Electron + TypeScript.
 | Desbloquea un logro de Steam | a mano, en una maquina con Steam | probado por el dueno el 2026-12-07 (laptop personal) |
 | El overlay de Steam abre (Shift+Tab) | a mano, en una maquina con Steam | probado por el dueno el 2026-12-07 (laptop personal) |
 
+## Corte 2: las reglas
+
+Las reglas del juego se portan a `src/reglas/` (funcion pura, sin React ni Electron) y los textos a
+`src/textos/`. El contrato esta en `../docs/2026-12-07-contrato-corte-2.md`. La pantalla de este corte 1
+todavia no las usa: conectarlas es el corte 3.
+
+```bash
+npm run test:reglas   # solo las pruebas de reglas y textos (Vitest, sin ventanas)
+npm test              # tipos + Vitest + build + Playwright
+```
+
 ## Correr
 
 ```bash

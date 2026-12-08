@@ -5,6 +5,11 @@ respetar las tres terminales del corte 2 para que su trabajo encaje sin que dos 
 
 Las nueve decisiones de la seccion 2 las aprobo el dueno el 2026-12-07. No se reabren sin motivo nuevo.
 
+**La seccion 15 manda sobre el resto de este documento.** La escribio quien orquesta al cerrar la fase 0
+(2026-12-08): resuelve los pendientes de la seccion 13 y cambia varios tipos de las secciones 3, 5, 8 y 9.
+Los bloques de codigo de esas secciones ya estan corregidos; la fuente de verdad de los tipos es
+`app/src/reglas/tipos.ts`.
+
 Este documento **corrige al relevo** (`docs/2026-12-07-relevo.md`) en dos cosas: el numero de recetas
 rotas (seccion 1) y el reparto de las terminales (seccion 9). Donde digan cosas distintas, manda este.
 
@@ -131,7 +136,8 @@ Reglas de la forma:
 ```ts
 type Fase =
   | { tipo: 'mapa' }
-  | { tipo: 'combate'; enemigo: EnemigoId; vida: number; vidaMax: number; flechasDisparadas: number }
+  | { tipo: 'combate'; enemigo: EnemigoId; vida: number; vidaMax: number; flechasDisparadas: number;
+      origen: OrigenCombate }   // 'busqueda' | 'guardian' | 'migracion' | 'oportunidad' | 'tribu'
   | { tipo: 'decision'; sendero?: SenderoId; lugar?: LugarId }
   | { tipo: 'oportunidad'; oportunidad: OportunidadId }
   | { tipo: 'muerto'; causa: CausaMuerte }
@@ -242,8 +248,8 @@ interface Bioma {
   id: BiomaId
   inicial?: true                     // se puede nacer aqui (los cinco de `core/world.py:141`)
   frio: boolean                      // da hipotermia sin abrigo
-  terreno: { agua: number; bosque: number; montana: number;          // porcentajes al generar el mapa
-             mineral: number; planta: number; guardian: number }     // de `core/world.py:168-188`
+  terreno: { agua: number; bosque: number; montana: number }   // porcentajes EXACTOS; el resto es llanura.
+                                     // Los especiales son una tabla global por terreno (seccion 15)
   busqueda: PesosBusqueda            // enteros que suman 100
   enemigos: EnemigoId[]; plantas: ItemId[]; lugares: LugarId[]
   senderos: { id: SenderoId; destino: BiomaId }[]
@@ -253,7 +259,8 @@ interface Bioma {
 interface PesosBusqueda { enemigo: number; lugar: number; sendero: number; oportunidad: number;
                           mineral: number; comida: number; agua: number; nada: number }
 
-interface Trampa { item: ItemId; terreno: Terreno[]; turnosMinimos: number; prob: number; botin: ItemId[] }
+interface Trampa { item: ItemId; terreno: Terreno[]; avancesMinimos: number; prob: number; botin: ItemId[]
+                   cantidad: number }
 ```
 
 Los demas tipos del catalogo (`Clima`, `Oportunidad`, `Mutacion`, `Enfermedad`, `Bendicion`, `Concepto`,
@@ -508,7 +515,7 @@ interface Casilla {
   especial?: 'mineral' | 'planta' | 'guardian'
   vista: boolean
   agotada: boolean           // ya se busco aqui: buscar otra vez no da nada, y lo especial ya se cobro
-  trampa?: { item: ItemId; turnos: number; botin?: ItemId }
+  trampa?: { item: ItemId; avances: number; botin?: ItemId }   // avances del mundo, no turnos
   huerto?: { crecimiento: number }
 }
 
@@ -534,7 +541,8 @@ con solo descansar, aun sin campamento (`main.py:309`; los otros, `:386` y `:434
 Sobre el campamento: es **un solo campo**. En el prototipo `has_camp` y `camp_level` se desincronizaban
 al viajar (`main.py:556`) y el campamento no estaba en ninguna casilla.
 
-Tres funciones fuera de `aplicar`, sobre el linaje, de terminal 1:
+Tres funciones fuera de `aplicar`. `cerrarPartida` y `comprarMutacion` son de terminal 1; `nuevaPartida` es de
+quien orquesta y vive en `reglas/partida.ts` (seccion 15):
 
 ```ts
 function cerrarPartida(partida: Partida, linaje: Linaje): Linaje   // acredita puntos y arte, sube la generacion
@@ -584,9 +592,10 @@ que se tope con un numero, un nombre o una regla que no esta escrita **no la inv
 
 ### El molde de cada pieza
 
-Cada pieza tiene un `index.ts` que exporta exactamente esto. Quien orquesta lo crea con manejadores que
-rechazan con motivo `no_implementado`, para que `aplicar.ts` y `tsc` pasen desde el primer dia. Al abrir
-la terminal, el archivo pasa a ser suyo.
+Cada pieza tiene un `index.ts` que exporta exactamente esto. Quien orquesta lo crea con la tabla de
+manejadores VACIA: una accion sin manejador la rechaza el despachador con `no_implementado`, antes de
+cobrar. Asi `aplicar.ts` y `tsc` pasan desde el primer dia. Al abrir la terminal, el archivo pasa a ser
+suyo. Son tres moldes: `jugador/`, `mundo/` y `combate/`.
 
 ```ts
 interface Azares { mundo: Azar; texto: Azar }     // las dos corrientes de la seccion 4
@@ -597,9 +606,11 @@ export function validar(partida: Partida, accion: Accion): MotivoRechazo | null
 export function avanzarTurno(partida: Partida, azar: Azares): Resultado
 ```
 
-`jugador/` exporta ademas `costoDe`, `cobrar`, `derivadas`, `revisarConceptos` y las tres funciones del
-linaje; su `avanzarTurno` se parte en dos (pasos 1-2 y 4-5) porque el mundo avanza en medio. `mundo/`
-exporta ademas `generarMundo(bioma, azar)`, que `nuevaPartida` y `viajar` usan, y `actualizarVista`. Al
+`jugador/` exporta ademas `costoDe`, `cobrar`, `derivadas`, `revisarConceptos`, `jugadorInicial`,
+`cerrarPartida` y `comprarMutacion`; en vez de `avanzarTurno` exporta `iniciarTurno` (pasos 1-2) y
+`cerrarTurno` (pasos 4-5), porque el mundo avanza en medio. `mundo/` exporta `avanzarMundo` (paso 3),
+`generarMundo(bioma, azar)`, que `nuevaPartida` y `viajar` usan, `actualizarVista` y `alTerminarCombate`.
+`combate/` solo exporta `manejadores` y `validar`. Al
 nacer se elige al azar un bioma marcado `inicial`; la casilla de salida es llanura, agotada y vista. Una pieza puede
 LEER lo que la otra exporta (terminal 2 lee `derivadas`); no escribe en su carpeta.
 
@@ -706,6 +717,29 @@ que quedan anotados para el corte 3 y **no** cuentan para la seccion 11:
   `core/player.py:82`, `:559`). Lo que si se prueba aqui es que `cerrarPartida` sea idempotente.
 - Los botones de campamento se procesan en la fase de dibujo (`main.py:964-1029`).
 
+### Lo que la fase 0 dejo cerrado (2026-12-08)
+
+Las pruebas viven en `app/src/reglas/`. "Mitad" quiere decir que el dato o el despachador ya lo impiden y
+falta la regla de la pieza.
+
+| Defecto | Queda | Prueba |
+|---|---|---|
+| Dos turnos que no coinciden; el combate no avanza ninguno | mitad: un solo turno, y cada ronda de combate lo gasta. Falta verlo con las piezas reales, al integrar | `aplicar.test.ts`, "el turno" |
+| De 6 trofeos solo 2 existen como enemigo; de 5 domesticables, 3 | mitad de datos: cada trofeo y cada seguidor tiene quien lo de. Falta otorgarlos (ola 2) | `catalogo.test.ts`, "cada trofeo..." y "cada seguidor..." |
+| La rama del jefe no reparte botin; Espiritualidad solo cuerpo a cuerpo | mitad: el jefe tiene botin y `fue_jefe` es un hito de accion. Falta la regla (ola 2) | `catalogo.test.ts`, "el jefe tribal tiene botin..." y "cada hito lo anota algo" |
+| Jefe y Guerrero fuera de la tabla; el duelo no fija su vida maxima | mitad: estan en la tabla y `abrirCombate` fija la vida maxima. Falta que `retarJefe` lo use (ola 2) | `catalogo.test.ts`, "cada lista de ids..."; `comun.test.ts`, "abrirCombate fija vida y vida maxima" |
+| El estado pendiente no se guarda | cerrado por el tipo: `Fase` es un campo de `Partida`, y la partida entera es lo que se guarda | `partida.test.ts`, "pasar la partida a JSON..." |
+| La cronica guarda el texto ya armado | cerrado | `aplicar.test.ts`, "la cronica guarda sucesos narrables..." |
+| Con energia 0 se busca igual | mitad: el despachador rechaza con `sin_energia`. Falta que `costoDe` de la terminal 1 de el costo real | `aplicar.test.ts`, "si la energia no alcanza..." |
+| La enfermedad depende de una subcadena del nombre | mitad: `contraer` y el dato `contagia`. Falta que el combate los use (ola 2) | `comun.test.ts`, "contraer" y "contagio por dato" |
+| Una pulsacion aplica la regla varias veces | cerrado en reglas | `aplicar.test.ts`, "una llamada a aplicar llama al manejador una sola vez" y "se cobra exactamente..." |
+| T1: lo producido se llama como la receta; la Forja; durabilidad por item; una tabla de mutaciones | mitad de datos | `catalogo.test.ts`, "recetas bien formadas" y "datos sueltos..." (ahi, "las mutaciones cuestan...") |
+| T2: la tabla de busqueda es una distribucion; el Guardian esta en la tabla | mitad de datos | `catalogo.test.ts`, "11.4" y "todo enemigo del catalogo puede aparecer..." |
+| T3: estructura de los textos (mismas claves, una por id) | mitad de estructura | `textos/textos.test.ts` |
+
+Tambien quedaron en verde, de la seccion 11: 11.2 y 11.3 (sobre el catalogo), 11.4, la mitad de estructura
+de 11.5, la mitad de 11.6 que no depende de las piezas, y 11.7.
+
 ## 11. Como se sabe que el corte 2 termino
 
 Todas son pruebas automaticas que corren con `npm test`:
@@ -779,3 +813,196 @@ Lo que la tercera ronda dejo anotado y hay que resolver al escribir ese codigo:
 - El clic que se repite y las muertes del bot ante el Guardian vienen del relevo y no se volvieron a medir.
 - La alcanzabilidad de las 15 recetas que si funcionan esta razonada sobre el codigo, no jugada.
 - La version exacta de Node en la laptop de Bersa.
+
+## 15. Lo que quedo fijado en la fase 0 (2026-12-08)
+
+Lo escribio quien orquesta al construir la base, despues de pasar el diseno por un refutador independiente
+(19 puntos: 15 se sostuvieron, 2 no y 2 estaban mal planteados; los cuatro se corrigieron antes de
+escribir codigo). Aprobado por el dueno el 2026-12-07. Donde esta seccion y otra digan cosas distintas,
+manda esta; y donde esta seccion y el codigo digan cosas distintas, manda `tipos.ts` y se corrige aqui.
+
+### Los 10 pendientes de la seccion 13
+
+1. **`sinUso`.** Solo exime de tener un uso. Todo item, con marca o sin ella, tiene que tener una fuente, y
+   toda receta entra en la prueba 11.2. Cada fuente lleva su **requisito**: lo que se mina pide tener el
+   pico, el agua turbia pide tener un contenedor, el botin de una trampa pide la trampa. Hay una prueba
+   nueva en los dos sentidos: un item sin la marca tiene al menos un uso en el catalogo, y un item con la
+   marca de verdad no lo tiene. Fuentes y usos se calculan recorriendo datos, en `catalogo/alcance.ts`.
+2. **Costo de combate.** `atacar`, `disparar`, `cubrir` y `domesticar` cuestan 0 de hambre, sed y energia;
+   `huir` cuesta 15 de energia. La flecha y la correa son costo en items, en `costos.ts`.
+3. **Terreno.** `Bioma.terreno` guarda los porcentajes exactos de agua, bosque y montana, ya con la
+   conversion de `roll < n` (agua = `water_chance` - 1; bosque = 15, o 14 en el Erial; montana =
+   `mineral_chance`). Los especiales no dependen del bioma sino del terreno, por el `elif` encadenado de
+   `core/world.py:179-188`, y van en la tabla global `GENERACION_ESPECIALES`: llanura y montana, mineral 4 y
+   guardian **7**; bosque, mineral 4, planta 5 y guardian 2; agua, mineral 4. El guardian no era 2 % como
+   se leia: en llanura y montana entra tambien por la rama donde la planta no aplica.
+4. **Trampas.** `Trampa.avancesMinimos` y `Casilla.trampa.avances` cuentan avances del mundo (uno cada dos
+   turnos). Valen 10, con probabilidad 0.4. Trampas y migraciones avanzan cuando el turno, ya incrementado
+   por `iniciarTurno`, es par; el clima y los huertos, en cada turno.
+5. **Origen del combate.** `Fase.combate` lleva `origen`. **Buscar agota la casilla siempre**, tambien si
+   abre un combate (decision 4), con una sola excepcion: la casilla con guardian, que solo se agota al
+   vencerlo. Regla general: guardian vivo = `especial: 'guardian'` y no agotada. Al terminar un combate,
+   `combate/` llama a `alTerminarCombate(partida, origen, enemigo, desenlace)` de `mundo/` ANTES de volver
+   la fase a `mapa`, con desenlace `victoria`, `huida` o `domesticado`. Esa funcion es la unica que decide
+   que le pasa al mapa: victoria sobre un guardian agota la casilla; victoria o domesticar en una migracion
+   la quita de la lista (la primera de esa casilla con ese enemigo; si ya expiro, no hace nada).
+6. **`generarMundo(bioma, azar: Azar): Mundo`.** Recibe solo la corriente `mundo` y devuelve un mundo
+   completo: lado 20, posicion en el centro (10, 10), la casilla de salida llanura, **sin especial**,
+   agotada y vista, clima en calma, sin campamento ni migraciones. La partida nace en el **turno 1**. El
+   bioma inicial lo elige `nuevaPartida` con la corriente `mundo`. De la semilla salen los dos enteros con
+   `sembrar` (`azar.ts`). `nuevaPartida` llama a `actualizarVista`.
+7. **Nombres del turno.** `iniciarTurno` (pasos 1-2) y `cerrarTurno` (pasos 4-5) en `jugador/`;
+   `avanzarMundo` (paso 3) en `mundo/`. Los tres con la firma `(partida, azar: Azares) => Resultado`.
+8. **Hitos.** Los hitos de receta viven SOLO en `Receta.hito`. La tabla `HITOS_DE_ACCION` lleva los demas:
+   `tuvo_campamento` (fundar, o la oportunidad del humo), `medito` (meditar) y `fue_jefe` (vencer al jefe).
+   Una prueba impide que un hito aparezca en los dos lados. `tuvo_campamento` tiene un solo escritor:
+   `otorgarCampamento` de `comun.ts`.
+9. **Validar y costo.** Orden del despachador: la fase; que la accion ya tenga manejador (si no,
+   `no_implementado`); el `validar` de la pieza; el costo (`sin_energia`, `faltan_materiales`); `cobrar`; el
+   manejador. **El `validar` de una pieza no revisa nada que sea costo**: disparar sin flechas, domesticar
+   sin correa o donar sin carne salen con `faltan_materiales`, del despachador. **Un manejador nunca
+   rechaza**: si devuelve un suceso `rechazo` despues de cobrar, el despachador truena. El `validar` publico
+   de la seccion 3 hace todo lo anterior. Hambre y sed nunca rechazan: se quedan en 0.
+10. **Import circular.** `nuevaPartida` vive en `reglas/partida.ts`: llama a `jugadorInicial(linaje)` de
+    `jugador/` y a `generarMundo` de `mundo/`. Quien importa a quien, y una prueba lo vigila:
+    `catalogo/` y `azar.ts` no importan a nadie de arriba; `comun.ts` importa el catalogo; `jugador/` importa
+    catalogo y comun; `mundo/` ademas puede leer `jugador/`; `combate/` puede leer `jugador/` y `mundo/`.
+
+### Lo que el plan de terminales agrego
+
+- **`combate/`** es el tercer molde: `atacar`, `disparar`, `cubrir`, `huir`, `domesticar`, `aprovechar`,
+  `ignorar`, `donarTribu` y `retarJefe`. No tiene paso propio en el turno. No escribe en `Mundo` a mano.
+- **La fabrica de pruebas** (`reglas/pruebas/fabrica.ts`): `partidaDePrueba(cambios?)` da una partida
+  valida y siempre igual (mapa plano de llanura, todo visto y nada agotado, pradera, turno 1) y mezcla los
+  cambios en profundidad; `conCasilla` cambia una casilla; `azares(mundo, texto?)` da las dos corrientes
+  guionizadas. Sin guion de texto, la corriente `texto` da siempre 0.
+- **Valores neutros de los moldes.** `costoDe` da costo cero; `cobrar`, `revisarConceptos`,
+  `actualizarVista`, `iniciarTurno`, `cerrarTurno`, `avanzarMundo` y `alTerminarCombate` devuelven la
+  partida igual; `derivadas` da los valores base; `generarMundo` un mapa plano de llanura; `validar`, `null`.
+  Para probar algo que depende de otra pieza (lo que se ve con un hacha equipada), la terminal simula esa
+  funcion en su prueba; no espera a la otra.
+
+### `comun.ts`: lo que dos piezas usan por igual
+
+`danar` y `contraer` (seccion 3); `cuantos`, `darItems`, `quitarItems`; `cambiarEstadistica(partida, cual,
+cantidad, tope)`, que recibe el tope por parametro porque `comun.ts` no importa `jugador/` (y no sirve para
+bajar la vida); `anotarHito`; `dentro`, `indice` (truena fuera del mapa), `destinoDe(partida, direccion)`,
+`casillaEn`, `casillaActual`, `cambiarCasillaActual`; `nivelCampamentoAqui`, que da 0 fuera de la casilla
+del campamento; `otorgarCampamento(partida, nivel)`, el unico sitio que crea un campamento;
+`cambiarLugar(partida, lugar)`, el unico sitio que escribe `mundo.lugar`; `abrirCombate(partida, enemigo,
+origen)`, el unico sitio que abre un combate; `momentoDelDia`.
+
+`contraer` devuelve LA MISMA partida si no hubo contagio: quien llama lo sabe comparando por referencia y
+entonces emite el suceso `contrajo`. El suceso `murio` lo agrega el despachador, no quien llama a `danar`.
+
+### Decisiones de catalogo que el contrato no fijaba
+
+- **Mutaciones:** el costo es el que el prototipo cobraba (150, 300, 450, 250, 600), no el del texto.
+- **Agua:** `agua_turbia` y `agua_limpia`. Beber limpia da 40 de sed; turbia, 40 con 35 % de disenteria.
+  Hervir pide campamento nivel 1 y gasta fibra antes que carbon (el prototipo lo hacia al reves). Filtrar
+  con grava gasta un filtro; filtrar con filtro usa primero el purificador permanente y despues el
+  ceramico, como el prototipo. El Filtro de Grava da 3 unidades. **El odre nace vacio.** Idear {agua turbia}
+  revela filtrar; el filtro es herramienta y no cuenta para el conjunto.
+- **Cocinar:** receta con campamento nivel 1; gasta primero carne cruda y despues blanca, dura o pescado.
+- **Flechas:** un solo item, `flecha`; las dos recetas dan 5.
+- **Huerto y nasa:** `cosecha_huerto` alimenta como la Carne Asada; `pescado` se come y se cocina como la
+  carne cruda.
+- **Abrigo:** `abriga` lo llevan las tres piezas de cuerpo, tambien el Peto Escamoso, porque en el
+  prototipo abrigaba toda defensa de 8 o mas. Cambia un detalle: casco y botas juntos ya no abrigan.
+- **La antorcha** es el dato `COSTO_BUSCAR.luz`. El arco es el dato `COMBATE.arco`: disparar pide tenerlo.
+- **Combate y tribu:** una tabla (`catalogo/combate.ts`) con los multiplicadores del golpe recibido (1.0,
+  0.8, 0.4 y 0.75), el del disparo (1.5), la probabilidad de huir (0.6), el umbral de domesticar (40 % de
+  la vida), la flecha recuperada (0.5), el dano minimo para contagiar (mas de 4), el hambre al vencer (15)
+  y los numeros de la tribu (reputacion 10, +15 por donar, 100 para retar, emboscada 0.3, cazador 0.7).
+- **El jefe tribal reparte su botin** y vencerlo anota `fue_jefe` sea cuerpo a cuerpo o con arco.
+- **La bendicion del aguila** queda sin numero y sin ofrenda: el prototipo no le dio ninguno.
+- **Sucesos y motivos de rechazo:** las listas completas estan en `tipos.ts` (`TIPOS_SUCESO`, 75;
+  `MOTIVOS_RECHAZO`, 32). Los que entran a la cronica son `SUCESOS_NARRABLES`.
+- **Textos:** una seccion por clase de id (`item`, `receta`, `enemigo`, `bioma`, `lugar`, `sendero`,
+  `clima`, `oportunidad`, `enfermedad`, `concepto`, `trofeo`, `seguidor`, `bendicion`, `mutacion`, `arte`,
+  `terreno`, `ranura`, `direccion`, `causa`, `origen`, `suceso`, `rechazo`) mas `ui`. La lista de claves que tienen que existir
+  es `CLAVES_DE_TEXTO` (`catalogo/textos.ts`).
+
+### Lo que corrigio la auditoria de la base (ronda 1, 2026-12-08)
+
+Dos revisores independientes leyeron la base contra este contrato y contra el prototipo. El despachador,
+`comun.ts`, el azar y la transcripcion del catalogo se sostuvieron. Lo que no estaba escrito, y que dos
+terminales habrian resuelto cada una a su modo, queda fijado asi:
+
+- **Direcciones.** La fila `y = 0` es el norte. `DELTA_DIRECCION` (`catalogo/mundo.ts`) da el paso de cada
+  direccion (norte `dy -1`, sur `dy +1`, este `dx +1`, oeste `dx -1`), y `destinoDe(partida, direccion)` de
+  `comun.ts` da la casilla destino, o `null` en el borde. `mover` hacia el borde se rechaza con
+  `borde_del_mapa`.
+  Nadie suma o resta coordenadas a mano.
+- **Tener y equipar.** Tener un item es tener al menos una unidad en `inventario`. Equipar NO lo saca del
+  inventario: `equipo` solo dice cual de los que se tienen esta puesto. Si la ultima unidad de un item
+  equipado se gasta, `jugador/` lo quita tambien de `equipo`. Toda regla que diga "pide tener" (el pico
+  para minar, el arco para disparar, el contenedor para rellenar) se contesta con `cuantos`.
+- **Usos.** En `Jugador.usos`, un item ausente esta al maximo de su catalogo.
+- **Lugar.** `mundo.lugar` es una etiqueta: la ponen `viajar` y la tribu al unirse, no cambia al mover y se borra al cambiar de
+  bioma. Solo la escribe `cambiarLugar`.
+- **Clima.** El clima corre en CADA turno (no cada dos, como trampas y migraciones). El turno en que pasa
+  de aviso a activo no dana; despues `restan` baja 1 por turno y dana solo si no llego a 0. Un clima de duracion n dana n - 1 veces, como en el prototipo.
+- **Trampas.** Recoger da `Trampa.cantidad` (1) del botin y la trampa NO vuelve al inventario. Los sucesos
+  de trampa llevan el campo `trampa`.
+- **Vencer.** Vencer a cualquier enemigo, tambien al jefe tribal y por cualquier medio, reparte su botin,
+  sube 15 de hambre y recupera flechas. La Manada de Bufalos da el trofeo `bufalo`.
+- **Cocinar** es 1 a 1: una carne, una Carne Asada.
+- **Costos.** Una accion que no aparece en ninguna tabla de `catalogo/costos.ts` cuesta cero de todo. Son
+  siete: `idear`, `fabricar`, `equipar`, `recogerTrampa`, `cosechar`, `ignorar` y `retarJefe`.
+- **Motivos.** `no_lo_tienes` es SOLO de `equipar`: `consumir`, `ritual` y `colocarTrampa` cuestan su
+  parametro, y no tenerlo lo rechaza el despachador con `faltan_materiales`. `comprarMutacion` (que va por
+  fuera de `aplicar`) rechaza con `puntos_insuficientes` o `mutacion_ya_adquirida`.
+- **Idear sin resultado** emite el suceso `ideo_nada`. Idear nunca gasta turno ni materiales, salga algo
+  o no.
+- **Listas cerradas en `tipos.ts`:** `ORIGENES_COMBATE`, `TIPOS_CAUSA_MUERTE` y el tipo `Desenlace`.
+- **`CAMPOS_SUCESO`** (`tipos.ts`) dice, por cada suceso, de que clase es cada campo: un numero, la
+  variante, la causa de muerte, o un id que se traduce con una seccion de los textos. El compilador obliga
+  a que tenga exactamente los campos de cada suceso (salvo en los sucesos sin campos, donde no detecta uno
+  de mas). Es de donde Textos saca los parametros.
+- **`pedidos()`** del azar guionizado devuelve lo que se le pidio, en orden. El guion decide el resultado
+  y por eso no ve la probabilidad: una prueba que quiera fijar que la regla leyo 0.4 y no 0.6 lo afirma
+  sobre `pedidos()`.
+- **`opciones`** valida enteras las acciones sin parametros. Las que llevan parametro (mover, idear,
+  fabricar...) aparecen en cuanto su pieza las tiene escritas: que parametros son validos se pregunta con
+  `validar` y la accion completa.
+- **`momentoDelDia`**: la posicion 0 del ciclo (turnos 20, 40...) es noche.
+
+### Lo que corrigio la ronda 2 (2026-12-08)
+
+Un tercer revisor leyo solo las correcciones de arriba. No encontro codigo roto ni nada que contradiga al
+prototipo sin estar declarado; encontro redaccion que se contradecia y huecos de prueba. Ademas de lo ya
+enmendado en la lista anterior:
+
+- **Mejorar el campamento pide estar en su casilla.** `mejorarCampamento` se rechaza con `sin_campamento`
+  si el bioma no tiene, con `fuera_del_campamento` si no se esta en su casilla, y con
+  `campamento_al_maximo` en el nivel 3. Lo valida `mundo/`. El costo es
+  `MEJORA_CAMPAMENTO[nivelCampamentoAqui + 1]`; si ese nivel no existe, `costoDe` da costo cero (la jugada
+  ya la rechazo `mundo/`). El prototipo no tenia casilla de campamento, asi que esto es nuevo.
+- **Quitarse el equipo** es otro suceso: `equipar` con item emite `equipo` (ranura e item); sin item emite
+  `desequipo` (ranura). Rechazos de `equipar`: con item, `no_lo_tienes` si no se tiene y `no_es_equipo` si
+  no es equipo o no es de esa ranura; sin item, `no_lo_tienes` si la ranura esta vacia. Ponerse lo que ya
+  se trae puesto se acepta.
+- **Trampas, el orden.** En cada avance del mundo primero sube `avances`; si ya llego al minimo y no hay
+  presa, se tira la probabilidad. El avance 10 ya tira, como en el prototipo.
+- **Equipo sin unidades.** Nada queda equipado con cero unidades. Con el catalogo de hoy ningun item
+  equipable se gasta, asi que la regla no tiene caso real y no lleva prueba.
+- **`derivadas(partida)` solo lee `partida.jugador`.** Por eso `jugadorInicial` puede calcular los maximos
+  sin tener un mundo.
+- **`manejadores`** de cada pieza es un objeto comun, que se puede modificar: no se congela.
+- **Textos y la interfaz.** La seccion `ui` de los textos es la pantalla del corte 1 y en este corte no
+  se toca: la pantalla queda fuera de este corte (seccion 12), aunque la fila de Textos de la seccion 9
+  diga "la interfaz". La pieza de
+  Textos puede importar de `tipos.ts` y del catalogo (tipos y datos); no importa las piezas ni `aplicar`.
+- **`partida.test.ts`** prueba `nuevaPartida` con las piezas reales. `aplicar.test.ts` ya no depende de
+  ninguna pieza.
+- **Pruebas que faltaban:** el orden de las revisiones del punto 9, `opciones` con una accion de
+  parametro, la lista de acciones que cuestan cero, y los datos de combate, tribu, cocinar y la manada.
+
+### Lo que no se comprobo en la fase 0
+
+- Los moldes devuelven valores neutros: las pruebas del despachador usan manejadores de mentira. El turno
+  completo con las piezas reales se prueba al integrar la ola 1.
+- La alcanzabilidad se calcula sobre el catalogo, no jugando: dice que existe un camino, no que sea
+  razonable recorrerlo.
+- `main.py` sigue sin correrse y `core/ui.py` sin leerse entero.
