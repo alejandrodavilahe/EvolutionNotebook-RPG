@@ -265,7 +265,7 @@ describe('T1.10 la durabilidad es por item', () => {
   })
 
   test('al acabarse los usos se gasta UNA unidad y la siguiente empieza al maximo', () => {
-    const p = listaPara(RECETA.caldo_fortificante, { cuenco_barro: 1 })   // dos cuencos
+    const p = listaPara(RECETA.caldo_fortificante, { cuenco_barro: 2 })   // dos cuencos
     const r = fabricar({ ...p, jugador: { ...p.jugador, usos: { cuenco_barro: 1 } } }, 'caldo_fortificante')
     expect(r.partida.jugador.inventario.cuenco_barro).toBe(1)
     expect(r.partida.jugador.usos).toEqual({})
