@@ -238,12 +238,17 @@ export type Suceso =
   | { tipo: 'clima_aviso'; clima: ClimaId }
   | { tipo: 'clima_inicio'; clima: ClimaId }
   | { tipo: 'clima_fin'; clima: ClimaId }
+  // A la intemperie (o fuera de la casilla del campamento): el golpe completo.
   | { tipo: 'clima_dano'; clima: ClimaId; vida: number; energia: number }
+  // EN el campamento, cuando su nivel no alcanza a cubrir del todo: solo quita vida (main.py:770).
+  | { tipo: 'clima_dano_leve'; clima: ClimaId; vida: number }
   | { tipo: 'clima_resguardo'; clima: ClimaId }
   | { tipo: 'migracion_aparecio'; enemigo: EnemigoId; x: number; y: number }
   | { tipo: 'migracion_se_fue'; enemigo: EnemigoId }
   // jugador
-  | { tipo: 'descanso'; nivel: 0 | 1 | 2 | 3; variante: number }
+  // En la casilla del campamento. A la intemperie es otro suceso (main.py:316 contra :318).
+  | { tipo: 'descanso'; nivel: 1 | 2 | 3; variante: number }
+  | { tipo: 'descanso_intemperie'; variante: number }
   | { tipo: 'medito'; cordura: number }
   | { tipo: 'ritual'; bendicion: BendicionId; turnos: number }
   | { tipo: 'bendicion_termino'; bendicion: BendicionId }
@@ -298,8 +303,8 @@ export const TIPOS_SUCESO = [
   'avisto_oportunidad', 'viajo_bioma', 'viajo_lugar', 'ignoro', 'campamento_fundado',
   'campamento_mejorado', 'campamento_perdido', 'trampa_colocada', 'trampa_capturo',
   'trampa_recogida', 'huerto_plantado', 'huerto_listo', 'cosecho', 'clima_aviso', 'clima_inicio',
-  'clima_fin', 'clima_dano', 'clima_resguardo', 'migracion_aparecio', 'migracion_se_fue',
-  'descanso', 'medito', 'ritual', 'bendicion_termino', 'ideo', 'ideo_nada', 'recetas_reveladas', 'fabrico',
+  'clima_fin', 'clima_dano', 'clima_dano_leve', 'clima_resguardo', 'migracion_aparecio', 'migracion_se_fue',
+  'descanso', 'descanso_intemperie', 'medito', 'ritual', 'bendicion_termino', 'ideo', 'ideo_nada', 'recetas_reveladas', 'fabrico',
   'consumio', 'equipo', 'desequipo', 'item_roto', 'concepto', 'era', 'contrajo', 'curo', 'dano_enfermedad',
   'hambre_dano', 'sed_dano', 'hambre_baja', 'sed_baja', 'nota_cronica', 'seguidor_produjo',
   'murio', 'combate_inicio', 'golpeo', 'disparo', 'recibio_golpe', 'se_cubrio', 'vencio', 'huyo',
@@ -313,7 +318,7 @@ export const SUCESOS_COMPLETOS: TipoSuceso extends (typeof TIPOS_SUCESO)[number]
 // Los que entran a la cronica (los que el prototipo narraba, core/player.py:466, main.py:736-807).
 export const SUCESOS_NARRABLES: readonly TipoSuceso[] = [
   'movio', 'busco_nada', 'encontro_comida', 'encontro_agua', 'viajo_bioma', 'viajo_lugar',
-  'vencio', 'huyo', 'descanso', 'fabrico', 'hambre_baja', 'sed_baja', 'era', 'nota_cronica',
+  'vencio', 'huyo', 'descanso', 'descanso_intemperie', 'fabrico', 'hambre_baja', 'sed_baja', 'era', 'nota_cronica',
 ]
 
 // De que clase es cada campo de cada suceso, para que Textos sepa con que seccion traducirlo y
@@ -361,10 +366,12 @@ export const CAMPOS_SUCESO: { [T in TipoSuceso]: Record<CamposDe<T>, ClaseCampo>
   clima_inicio: { clima: 'clima' },
   clima_fin: { clima: 'clima' },
   clima_dano: { clima: 'clima', vida: 'numero', energia: 'numero' },
+  clima_dano_leve: { clima: 'clima', vida: 'numero' },
   clima_resguardo: { clima: 'clima' },
   migracion_aparecio: { enemigo: 'enemigo', x: 'numero', y: 'numero' },
   migracion_se_fue: { enemigo: 'enemigo' },
   descanso: { nivel: 'numero', variante: 'variante' },
+  descanso_intemperie: { variante: 'variante' },
   medito: { cordura: 'numero' },
   ritual: { bendicion: 'bendicion', turnos: 'numero' },
   bendicion_termino: { bendicion: 'bendicion' },
@@ -470,7 +477,7 @@ export interface Enemigo {
 export interface Seguidor {
   id: SeguidorId
   bono?: Partial<Derivadas>
-  produce?: { item: ItemId; cadaTurnos: number }
+  produce?: { item: ItemId; cantidad: number; cadaTurnos: number }
 }
 
 export interface PesosBusqueda {

@@ -916,7 +916,7 @@ entonces emite el suceso `contrajo`. El suceso `murio` lo agrega el despachador,
   y los numeros de la tribu (reputacion 10, +15 por donar, 100 para retar, emboscada 0.3, cazador 0.7).
 - **El jefe tribal reparte su botin** y vencerlo anota `fue_jefe` sea cuerpo a cuerpo o con arco.
 - **La bendicion del aguila** queda sin numero y sin ofrenda: el prototipo no le dio ninguno.
-- **Sucesos y motivos de rechazo:** las listas completas estan en `tipos.ts` (`TIPOS_SUCESO`, 75;
+- **Sucesos y motivos de rechazo:** las listas completas estan en `tipos.ts` (`TIPOS_SUCESO`, 77;
   `MOTIVOS_RECHAZO`, 32). Los que entran a la cronica son `SUCESOS_NARRABLES`.
 - **Textos:** una seccion por clase de id (`item`, `receta`, `enemigo`, `bioma`, `lugar`, `sendero`,
   `clima`, `oportunidad`, `enfermedad`, `concepto`, `trofeo`, `seguidor`, `bendicion`, `mutacion`, `arte`,
@@ -1053,6 +1053,26 @@ Lo que una terminal pregunto y quien orquesta contesto. Vale como el resto de es
   (`core/world.py:45-51`). La funcion de Textos las usa al pintar `clima_aviso` y `avisto_oportunidad`. Con
   ellas son 24 secciones mas `ui`.
 - **Erratas "Eregir" y "Adversion":** eran textos de pantalla; no tienen clave en este corte.
+
+- **Dos sucesos partidos en dos** (auditoria de Textos, 2026-12-08), porque el prototipo decia cosas
+  distintas y un solo texto no puede:
+  - `clima_dano` es el golpe a la intemperie o fuera de la casilla del campamento (vida y energia).
+    `clima_dano_leve` (clima y vida) es el golpe EN el campamento cuando su nivel no cubre del todo
+    (`main.py:767` contra `:770`). Lo emite `mundo/`: con `nivelCampamentoAqui` de 1 o mas y dano mayor a
+    cero, `clima_dano_leve`; con 0, `clima_dano`. La causa de muerte sigue siendo `clima`.
+  - `descanso` (nivel 1, 2 o 3) es descansar en la casilla del campamento; `descanso_intemperie` es
+    descansar fuera (`main.py:316` contra `:318`). Lo emite `jugador/`. Los dos entran a la cronica.
+- **Lo que no se porto de los textos y queda para el corte 3:** los prefijos de generacion de la cronica
+  ("Los antiguos decian: ...", `core/narrative.py:84-86`), que piden conocer la generacion al pintar; y el
+  bono del ritual, el dano del enemigo al abrir combate y el efecto de lo consumido, que el prototipo
+  decia en su mensaje y hoy no son campo de su suceso.
+
+- **El turno del ritual no cuenta para su bendicion** (auditoria de Jugador, 2026-12-08). `ritual` gasta
+  turno, y el `iniciarTurno` de esa misma jugada ya baja los relojes; para que la bendicion dure los
+  turnos del catalogo (8 el lobo, 10 el bufalo, como en el prototipo, donde el ritual no pasaba turno:
+  `main.py:978-988`, `core/player.py:190-196`), el manejador la deja con `restan = turnos + 1`. Al renovar,
+  igual. El suceso `ritual` lleva `turnos` del catalogo, que es lo que el jugador recibe.
+- **Dos numeros pasaron al catalogo:** `IDEAR` (de 1 a 3 tipos) y `Seguidor.produce.cantidad` (1).
 
 ### Lo que no se comprobo en la fase 0
 

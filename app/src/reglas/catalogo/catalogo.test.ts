@@ -10,7 +10,7 @@ import {
 } from './index'
 import { CAMPOS_SUCESO, MOTIVOS_RECHAZO, ORDEN_BUSQUEDA, TIPOS_SUCESO } from '../tipos'
 import {
-  CLAVES_DE_TEXTO, COSTO_BUSCAR, MUTACION, TRIBU, CUESTA_SU_PARAMETRO, DELTA_DIRECCION, DIA, DIRECCIONES,
+  CLAVES_DE_TEXTO, CLIMA_REGLAS, COSTO_BUSCAR, IDEAR, MUTACION, TRIBU, CUESTA_SU_PARAMETRO, DELTA_DIRECCION, DIA, DIRECCIONES,
   MEJORA_CAMPAMENTO,
 } from './index'
 
@@ -333,6 +333,18 @@ describe('datos sueltos que el contrato fija', () => {
       reputacionInicial: 10, reputacionPorDonar: 15, reputacionParaRetar: 100, probEmboscada: 0.3,
     })
     expect(CAZADOR.prob).toBe(0.7)
+  })
+
+  // El suceso `clima_dano_leve` no lleva energia: dentro del campamento el clima no la quita.
+  test('el clima solo quita energia a la intemperie', () => {
+    expect(CLIMA_REGLAS.dano).toHaveLength(4)
+    expect(CLIMA_REGLAS.dano[0]).toEqual({ vida: 15, energia: 15 })
+    expect(CLIMA_REGLAS.dano.slice(1)).toEqual([{ vida: 5, energia: 0 }, { vida: 0, energia: 0 }, { vida: 0, energia: 0 }])
+  })
+
+  test('idear admite de 1 a 3 tipos, y el Bufalo da una Carne Asada cada 10 turnos', () => {
+    expect(IDEAR).toEqual({ minimoDeTipos: 1, maximoDeTipos: 3 })
+    expect(SEGUIDOR.bufalo.produce).toEqual({ item: 'carne_asada', cantidad: 1, cadaTurnos: 10 })
   })
 
   test('recoger una trampa da una unidad', () => {
