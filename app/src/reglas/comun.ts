@@ -58,11 +58,13 @@ export function quitarItems(partida: Partida, item: ItemId, cantidad: number): P
   return { ...partida, jugador: { ...partida.jugador, inventario } }
 }
 
-// Sube o baja una estadistica sin salirse de 0..tope. El tope sale de `derivadas` y lo pasa
-// quien llama. NO sirve para quitar vida: eso es `danar`.
+// Sube una estadistica hasta el tope, o la baja hasta 0. El tope sale de `derivadas` y lo pasa
+// quien llama. Si el jugador ya esta por encima del tope (el tope bajo al cambiar de seguidor),
+// subir NUNCA baja y bajar no recorta al tope de paso. NO sirve para quitar vida: eso es `danar`.
 export function cambiarEstadistica(partida: Partida, cual: Estadistica, cantidad: number, tope: number): Partida {
   if (cual === 'vida' && cantidad < 0) throw new Error('cambiarEstadistica: la vida solo baja con danar')
-  const valor = Math.max(0, Math.min(tope, partida.jugador[cual] + cantidad))
+  const actual = partida.jugador[cual]
+  const valor = cantidad < 0 ? Math.max(0, actual + cantidad) : Math.max(actual, Math.min(tope, actual + cantidad))
   if (valor === partida.jugador[cual]) return partida
   return { ...partida, jugador: { ...partida.jugador, [cual]: valor } }
 }

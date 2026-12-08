@@ -96,6 +96,14 @@ describe('estadisticas', () => {
     expect(cambiarEstadistica(p, 'energia', -30, 100).jugador.energia).toBe(0)
   })
 
+  // El tope puede bajar con el jugador por encima (hambre 118 de cuando seguia el Zorro, y despues
+  // se domestico a otro): subir NUNCA baja, y bajar no recorta al tope de paso.
+  test('por encima del tope, subir deja el valor como esta y bajar resta desde el valor real', () => {
+    const p = partidaDePrueba({ jugador: { hambre: 118, energia: 118 } })
+    expect(cambiarEstadistica(p, 'hambre', 15, 100)).toBe(p)
+    expect(cambiarEstadistica(p, 'energia', -5, 100).jugador.energia).toBe(113)
+  })
+
   test('la vida no se baja por aqui', () => {
     expect(() => cambiarEstadistica(partidaDePrueba(), 'vida', -1, 100)).toThrow()
   })
