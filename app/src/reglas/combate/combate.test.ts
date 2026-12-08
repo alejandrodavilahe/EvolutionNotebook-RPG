@@ -5,7 +5,8 @@
 
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
-  ACCION, CAZADOR, COMBATE, COSTO_FIJO, ENEMIGO, LISTA_OPORTUNIDADES, OPORTUNIDAD, TIPOS_ACCION, TRIBU,
+  ACCION, CAZADOR, COMBATE, COSTO_FIJO, ENEMIGO, LISTA_ENEMIGOS, LISTA_OPORTUNIDADES, OPORTUNIDAD, TIPOS_ACCION,
+  TRIBU, TROFEOS,
 } from '../catalogo'
 import { abrirCombate, casillaActual, cuantos } from '../comun'
 import { derivadas } from '../jugador'
@@ -139,6 +140,20 @@ describe('atacar', () => {
     expect(azar.mundo.pedidos()).toEqual([])
     expect(r.partida.jugador.enfermedades).toEqual([])
     expect(r.sucesos.map((s) => s.tipo)).not.toContain('contrajo')
+  })
+
+  // Auditoria de la ola 2, ronda 1, hueco 1: todas las pruebas dictaban 1 a esta tirada.
+  test('con la tirada del contagio en 0, ningun enemigo que contagia deja enfermedad ni contrajo', () => {
+    const contagian = LISTA_ENEMIGOS.filter((e) => e.contagia)
+    expect(contagian.length).toBeGreaterThan(5)
+    for (const e of contagian) {
+      expect(Math.floor(e.dano * COMBATE.factorGolpe.atacar), e.id).toBeGreaterThan(COMBATE.danoMinimoContagio)
+      const azar = azares([0])
+      const r = correr(enCombate(e.id, { vida: 1000 }), ATACAR, azar)
+      expect(azar.mundo.pedidos(), e.id).toEqual([{ tipo: 'prob', p: e.contagia!.prob }])
+      expect(r.partida.jugador.enfermedades, e.id).toEqual([])
+      expect(r.sucesos.map((s) => s.tipo), e.id).not.toContain('contrajo')
+    }
   })
 
   test('si ya tiene la enfermedad, la probabilidad se tira igual y no hay contrajo', () => {
@@ -326,21 +341,43 @@ describe('vencer', () => {
     expect(correr(zorro, ATACAR, azares(minimo)).partida.jugador.hambre).toBe(95 + COMBATE.hambreAlVencer)
   })
 
-  test('vencer al jefe: tribu.jefe, el hito fue_jefe y es_jefe al final de los sucesos', () => {
+  // El orden literal de la respuesta 1 de la ola 2, con flechas recuperadas: la roja 2 compara dos
+  // salidas del mismo vencer y no lo ve (auditoria de la ola 2, ronda 1, hueco 4).
+  test('vencer al jefe: tribu.jefe y fue_jefe; sucesos en su orden literal, flechas_recuperadas antes de es_jefe', () => {
     const jefe = TRIBU.jefe
     const botin = ENEMIGO[jefe].botin
-    const p = enCombate(jefe, { vida: 1, origen: 'tribu', jugador: miembro(TRIBU.reputacionParaRetar) })
-    const r = correr(p, ATACAR, azares(botin.map((b) => b.min)))
+    const p = enCombate(jefe, { vida: 1, flechasDisparadas: 2, origen: 'tribu', jugador: miembro(TRIBU.reputacionParaRetar) })
+    const r = correr(p, ATACAR, azares([...botin.map((b) => b.min), 1, 1]))
     expect(r.sucesos).toEqual([
       { tipo: 'golpeo', enemigo: jefe, dano: derivadas(p).dano },
       { tipo: 'vencio', enemigo: jefe, variante: 0 },
       { tipo: 'trofeo', trofeo: ENEMIGO[jefe].trofeo },
       ...botin.map((b) => ({ tipo: 'obtuvo', item: b.item, cantidad: b.min })),
+      { tipo: 'flechas_recuperadas', cantidad: 2 },
       { tipo: 'es_jefe' },
     ])
     expect(r.partida.jugador.tribu).toEqual({ miembro: true, reputacion: TRIBU.reputacionParaRetar, jefe: true })
     expect(r.partida.jugador.hitos).toEqual(['fue_jefe'])
     expect(r.partida.jugador.conceptos).toEqual(p.jugador.conceptos)   // el concepto lo da revisarConceptos
+  })
+
+  // Auditoria de la ola 2, ronda 1, hueco 3: con la lista vacia, `[trofeo]` y `[...lista, trofeo]`
+  // dan lo mismo.
+  test('con los trofeos de las otras familias ya ganados, vencer agrega el suyo y conserva los demas', () => {
+    for (const e of LISTA_ENEMIGOS.filter((x) => x.trofeo)) {
+      const otros = TROFEOS.filter((t) => t !== e.trofeo)
+      const r = correr(enCombate(e.id, { vida: 1, jugador: { trofeos: otros } }), ATACAR, azares(e.botin.map((b) => b.min)))
+      expect(r.partida.jugador.trofeos, e.id).toEqual([...otros, e.trofeo])
+      expect(r.sucesos, e.id).toContainEqual({ tipo: 'trofeo', trofeo: e.trofeo })
+    }
+  })
+
+  // comun.ts, ddce361: por encima del tope (el seguidor que subia el maximo ya no esta), subir no baja.
+  test('con el hambre por encima del tope, vencer no la baja al tope', () => {
+    const p = enCombate(COYOTE, { vida: 1, jugador: { hambre: 118 } })
+    expect(derivadas(p).hambreMax).toBeLessThan(118)
+    const r = correr(p, ATACAR, azares(ENEMIGO[COYOTE].botin.map((b) => b.min)))
+    expect(r.partida.jugador.hambre).toBe(118)
   })
 
   test('vencer a otro enemigo no toca la tribu ni anota fue_jefe', () => {
@@ -427,6 +464,27 @@ describe('aprovechar', () => {
       Math.min(derivadas(zorro).hambreMax, 99 + o.sube!.hambre!), Math.min(derivadas(zorro).sedMax, 99 + o.sube!.sed!),
     ])
     expect(r2.partida.jugador.hambre).toBeGreaterThan(100)
+  })
+
+  // Auditoria de la ola 2, ronda 1, hueco 2: el riesgo en 0 nunca se dictaba.
+  test('con el riesgo en 0, ninguna oportunidad con riesgo deja enfermedad ni contrajo', () => {
+    const conRiesgo = LISTA_OPORTUNIDADES.filter((o) => o.riesgo)
+    expect(conRiesgo.length).toBeGreaterThan(1)
+    for (const o of conRiesgo) {
+      const azar = azares([...(o.botin ?? []).map((b) => b.min), 0])
+      const r = correr(enOportunidad(o.id), APROVECHAR, azar)
+      expect(azar.mundo.pedidos().at(-1), o.id).toEqual({ tipo: 'prob', p: o.riesgo!.prob })
+      expect(r.partida.jugador.enfermedades, o.id).toEqual([])
+      expect(r.sucesos.map((s) => s.tipo), o.id).not.toContain('contrajo')
+    }
+  })
+
+  test('con hambre y sed por encima del tope, lo que sube no las baja al tope', () => {
+    const o = comunes.find((x) => x.sube?.hambre && x.sube?.sed)!
+    const p = enOportunidad(o.id, { hambre: 118, sed: 118 })
+    expect([derivadas(p).hambreMax, derivadas(p).sedMax].every((m) => m < 118)).toBe(true)
+    const r = correr(p, APROVECHAR, azares([...(o.botin ?? []).map((b) => b.min), ...(o.riesgo ? [0] : [])]))
+    expect([r.partida.jugador.hambre, r.partida.jugador.sed]).toEqual([118, 118])
   })
 
   test('el riesgo se tira siempre: si ya se tiene la enfermedad, se pide la probabilidad y no hay contrajo', () => {
@@ -545,6 +603,30 @@ describe('retarJefe', () => {
       { tipo: 'reto_jefe' },
       { tipo: 'combate_inicio', enemigo: TRIBU.jefe, origen: 'tribu', variante: 0 },
     ])
+  })
+})
+
+// Auditoria de la ola 2, ronda 1, hueco 5: ninguna prueba pasaba guion a la corriente `texto`, asi
+// que una variante fija pasaba igual. Cada suceso con variante lleva el crudo() de `texto`.
+describe('la variante sale de la corriente texto', () => {
+  test('vencio', () => {
+    const r = correr(enCombate(COYOTE, { vida: 1 }), ATACAR, azares(ENEMIGO[COYOTE].botin.map((b) => b.min), [7]))
+    expect(r.sucesos).toContainEqual({ tipo: 'vencio', enemigo: COYOTE, variante: 7 })
+  })
+
+  test('huyo', () => {
+    const r = correr(enCombate(COYOTE), HUIR, azares([1], [7]))
+    expect(r.sucesos).toEqual([{ tipo: 'huyo', enemigo: COYOTE, variante: 7 }])
+  })
+
+  test('combate_inicio del reto al jefe', () => {
+    const r = correr(partidaDePrueba({ jugador: miembro(TRIBU.reputacionParaRetar) }), RETAR, azares([], [7]))
+    expect(r.sucesos).toContainEqual({ tipo: 'combate_inicio', enemigo: TRIBU.jefe, origen: 'tribu', variante: 7 })
+  })
+
+  test('combate_inicio de la emboscada', () => {
+    const r = correr(enOportunidad(HUMO), APROVECHAR, azares([1], [7]))
+    expect(r.sucesos).toContainEqual({ tipo: 'combate_inicio', enemigo: TRIBU.emboscador, origen: 'oportunidad', variante: 7 })
   })
 })
 
