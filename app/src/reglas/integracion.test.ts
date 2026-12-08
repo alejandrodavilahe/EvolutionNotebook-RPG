@@ -76,7 +76,7 @@ function revisar(p: Partida, sucesos: Suceso[], rotulo: string, aFondo: boolean)
     for (const idioma of ['es', 'en'] as const) {
       const texto = narrar(s, idioma)
       expect(texto.trim().length, `${rotulo}: ${s.tipo} sin texto en ${idioma}`).toBeGreaterThan(0)
-      expect(texto, `${rotulo}: ${s.tipo} en ${idioma}`).not.toMatch(/[{}]|undefined|NaN|\[object|-0/)
+      expect(texto, `${rotulo}: ${s.tipo} en ${idioma}`).not.toMatch(/[{}]|undefined|NaN|\[object|-0(?![0-9])/)
     }
   }
 }
