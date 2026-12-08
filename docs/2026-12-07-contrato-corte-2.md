@@ -1067,12 +1067,19 @@ Lo que una terminal pregunto y quien orquesta contesto. Vale como el resto de es
   bono del ritual, el dano del enemigo al abrir combate y el efecto de lo consumido, que el prototipo
   decia en su mensaje y hoy no son campo de su suceso.
 
-- **El turno del ritual no cuenta para su bendicion** (auditoria de Jugador, 2026-12-08). `ritual` gasta
+- **El turno del ritual no cuenta para su bendicion** (auditoria de Jugador, 2026-12-08; ratificado por
+  el dueno). `ritual` gasta
   turno, y el `iniciarTurno` de esa misma jugada ya baja los relojes; para que la bendicion dure los
   turnos del catalogo (8 el lobo, 10 el bufalo, como en el prototipo, donde el ritual no pasaba turno:
   `main.py:978-988`, `core/player.py:190-196`), el manejador la deja con `restan = turnos + 1`. Al renovar,
   igual. El suceso `ritual` lleva `turnos` del catalogo, que es lo que el jugador recibe.
 - **Dos numeros pasaron al catalogo:** `IDEAR` (de 1 a 3 tipos) y `Seguidor.produce.cantidad` (1).
+
+- **Los textos del juego llevan acentos y enes** (decision del dueno, 2026-12-08): `es.json` es texto para
+  el jugador. La regla de ASCII de la casa vale para el codigo y para lo que lee una herramienta.
+- **Los nombres visibles se pulen** (decision del dueno, 2026-12-08): donde el nombre del prototipo esta
+  mal formado ("Lanza Caza", "Leopardo Nieves", "Enjambre Mosquitos", "Pasta Disenteria", "Ir a Pradera")
+  se escribe bien, y las oraciones llevan su articulo. Los ids no cambian.
 
 ### Lo que no se comprobo en la fase 0
 
