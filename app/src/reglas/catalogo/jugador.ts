@@ -56,6 +56,9 @@ export const LISTA_BENDICIONES: readonly Bendicion[] = BENDICIONES_LISTA
 
 export const MEDITAR = { cordura: 25 }   // main.py:968
 
+// Contrato, seccion 6: idear admite de 1 a 3 tipos de item distintos.
+export const IDEAR = { minimoDeTipos: 1, maximoDeTipos: 3 }
+
 // Decision 2 del contrato. Basta con un hito.
 const CONCEPTOS_LISTA: Concepto[] = [
   { id: 'recoleccion_basica', inicial: true },

@@ -916,7 +916,7 @@ entonces emite el suceso `contrajo`. El suceso `murio` lo agrega el despachador,
   y los numeros de la tribu (reputacion 10, +15 por donar, 100 para retar, emboscada 0.3, cazador 0.7).
 - **El jefe tribal reparte su botin** y vencerlo anota `fue_jefe` sea cuerpo a cuerpo o con arco.
 - **La bendicion del aguila** queda sin numero y sin ofrenda: el prototipo no le dio ninguno.
-- **Sucesos y motivos de rechazo:** las listas completas estan en `tipos.ts` (`TIPOS_SUCESO`, 75;
+- **Sucesos y motivos de rechazo:** las listas completas estan en `tipos.ts` (`TIPOS_SUCESO`, 77;
   `MOTIVOS_RECHAZO`, 32). Los que entran a la cronica son `SUCESOS_NARRABLES`.
 - **Textos:** una seccion por clase de id (`item`, `receta`, `enemigo`, `bioma`, `lugar`, `sendero`,
   `clima`, `oportunidad`, `enfermedad`, `concepto`, `trofeo`, `seguidor`, `bendicion`, `mutacion`, `arte`,
@@ -1003,7 +1003,7 @@ enmendado en la lista anterior:
 
 Lo que una terminal pregunto y quien orquesta contesto. Vale como el resto de esta seccion.
 
-- **Buscar donde hay una migracion** (Mundo, 2026-12-08). Abre el combate de la migracion y NO toca la
+- **Buscar donde hay una migracion** (Mundo, 2026-12-08; ratificado por el dueno). Abre el combate de la migracion y NO toca la
   casilla: ni pide que no este agotada ni la agota, y no tira la tabla de busqueda ni usa su especial. La
   migracion no es contenido de la casilla (seccion 7). Si ademas hay un guardian, gana la migracion y el
   guardian sigue ahi para la siguiente busqueda. "Buscar agota la casilla siempre" se refiere a la
@@ -1023,9 +1023,10 @@ Lo que una terminal pregunto y quien orquesta contesto. Vale como el resto de es
 
 - **`pasivo` cuenta una vez por tipo de item** (Jugador, 2026-12-08): dos Mochilas dan energiaMax +50, no
   +100. El prototipo fijaba el maximo en 150 (`core/player.py:336`).
-- **Un ritual repetido se apila**, como en el prototipo (`main.py:978-986`): cada ritual agrega su entrada
-  a `bendiciones`, con su propio `restan`, y `derivadas` suma todas. Cambiarlo es balance, y el balance
-  esta fuera de este corte.
+- **Un ritual repetido NO se apila: se renueva.** Decision del dueno del 2026-12-08, que cambia al
+  prototipo (`main.py:978-986` agregaba otra entrada y el efecto se sumaba). Si la bendicion de ese ritual
+  ya esta activa, su `restan` vuelve al maximo y no se agrega otra entrada: en `bendiciones` hay a lo mas
+  una por id. La ofrenda se gasta igual y el suceso `ritual` se emite igual.
 - **Hipotermia con abrigo:** en el paso 4, antes del dano de las enfermedades, si hay abrigo equipado la
   hipotermia se quita y se emite `curo`. Ese turno ya no dana.
 - **Avisos:** `hambre_baja`, `sed_baja` y `nota_cronica` los emite `cerrarTurno` al final del paso 5, solo
@@ -1052,6 +1053,26 @@ Lo que una terminal pregunto y quien orquesta contesto. Vale como el resto de es
   (`core/world.py:45-51`). La funcion de Textos las usa al pintar `clima_aviso` y `avisto_oportunidad`. Con
   ellas son 24 secciones mas `ui`.
 - **Erratas "Eregir" y "Adversion":** eran textos de pantalla; no tienen clave en este corte.
+
+- **Dos sucesos partidos en dos** (auditoria de Textos, 2026-12-08), porque el prototipo decia cosas
+  distintas y un solo texto no puede:
+  - `clima_dano` es el golpe a la intemperie o fuera de la casilla del campamento (vida y energia).
+    `clima_dano_leve` (clima y vida) es el golpe EN el campamento cuando su nivel no cubre del todo
+    (`main.py:767` contra `:770`). Lo emite `mundo/`: con `nivelCampamentoAqui` de 1 o mas y dano mayor a
+    cero, `clima_dano_leve`; con 0, `clima_dano`. La causa de muerte sigue siendo `clima`.
+  - `descanso` (nivel 1, 2 o 3) es descansar en la casilla del campamento; `descanso_intemperie` es
+    descansar fuera (`main.py:316` contra `:318`). Lo emite `jugador/`. Los dos entran a la cronica.
+- **Lo que no se porto de los textos y queda para el corte 3:** los prefijos de generacion de la cronica
+  ("Los antiguos decian: ...", `core/narrative.py:84-86`), que piden conocer la generacion al pintar; y el
+  bono del ritual, el dano del enemigo al abrir combate y el efecto de lo consumido, que el prototipo
+  decia en su mensaje y hoy no son campo de su suceso.
+
+- **El turno del ritual no cuenta para su bendicion** (auditoria de Jugador, 2026-12-08). `ritual` gasta
+  turno, y el `iniciarTurno` de esa misma jugada ya baja los relojes; para que la bendicion dure los
+  turnos del catalogo (8 el lobo, 10 el bufalo, como en el prototipo, donde el ritual no pasaba turno:
+  `main.py:978-988`, `core/player.py:190-196`), el manejador la deja con `restan = turnos + 1`. Al renovar,
+  igual. El suceso `ritual` lleva `turnos` del catalogo, que es lo que el jugador recibe.
+- **Dos numeros pasaron al catalogo:** `IDEAR` (de 1 a 3 tipos) y `Seguidor.produce.cantidad` (1).
 
 ### Lo que no se comprobo en la fase 0
 

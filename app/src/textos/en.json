@@ -454,6 +454,7 @@
     "clima_inicio": "It has begun: {clima}!",
     "clima_fin": "{clima} has passed. Everything goes back to normal.",
     "clima_dano": "{clima} batters you out in the open. (Health -{vida}, energy -{energia})",
+    "clima_dano_leve": "Your camp does not fully shield you from the {clima}: you take a light blow. (Health -{vida})",
     "clima_resguardo": "You take shelter from {clima} in your refuge.",
     "migracion_aparecio": "The ground rumbles in the distance: {enemigo} on the move.",
     "migracion_se_fue": "The migration moved on: {enemigo} went its way.",
@@ -463,6 +464,12 @@
       "Recovering strength after an exhausting day of survival.",
       "A much-needed breather. Tomorrow will demand all my will.",
       "Sleeping under the stars restores the muscles and the soul."
+    ],
+    "descanso_intemperie": [
+      "You rested out in the open, unprotected.",
+      "Sleeping under the stars restores the muscles, but not the soul.",
+      "A much-needed breather, even out in the open. Tomorrow will demand all my will.",
+      "A restless sleep under the open sky: every sound of the night wakes me."
     ],
     "medito": "You meditate before the fire. Your mind clears. (Sanity +{cordura})",
     "ritual": "Ritual complete: the spirit of the {bendicion} walks with you for {turnos} turns.",

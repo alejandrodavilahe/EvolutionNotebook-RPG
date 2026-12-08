@@ -454,6 +454,7 @@
     "clima_inicio": "¡Ha comenzado: {clima}!",
     "clima_fin": "{clima} se ha disipado. Todo vuelve a la normalidad.",
     "clima_dano": "{clima} te castiga a la intemperie. (Vida -{vida}, energía -{energia})",
+    "clima_dano_leve": "Tu campamento no te protege del todo ({clima}): recibes un golpe leve. (Vida -{vida})",
     "clima_resguardo": "Te resguardas de {clima} en tu refugio.",
     "migracion_aparecio": "La tierra retumba a lo lejos: {enemigo} en migración.",
     "migracion_se_fue": "La migración se alejó: {enemigo} siguió su camino.",
@@ -463,6 +464,12 @@
       "Reponiendo fuerzas tras un día de supervivencia agotador.",
       "Un respiro necesario. El mañana exigirá toda mi voluntad.",
       "Dormir bajo las estrellas recupera los músculos y el alma."
+    ],
+    "descanso_intemperie": [
+      "Has descansado a la intemperie, sin protección.",
+      "Dormir bajo las estrellas recupera los músculos, pero no el alma.",
+      "Un respiro necesario, aunque a la intemperie. El mañana exigirá toda mi voluntad.",
+      "Un sueño inquieto a cielo abierto: cada ruido de la noche me despierta."
     ],
     "medito": "Meditas frente al fuego. Tu mente se aclara. (Cordura +{cordura})",
     "ritual": "Ritual completado: el espíritu del {bendicion} te acompaña durante {turnos} turnos.",
