@@ -108,13 +108,19 @@ function avanzarClima(partida: Partida, azar: Azares): Resultado {
   if (restan <= 0) return { partida: con({ estado: 'calma' }), sucesos: [{ tipo: 'clima_fin', clima }] }
   let p = con({ estado: 'activo', clima, restan })
   // El resguardo es el nivel de campamento AQUI: fuera de su casilla se esta a la intemperie.
-  const dano = CLIMA_REGLAS.dano[nivelCampamentoAqui(p)]
-  if (dano.vida === 0 && dano.energia === 0) return { partida: p, sucesos: [{ tipo: 'clima_resguardo', clima }] }
-  // El suceso lleva los numeros nominales de la tabla.
-  const sucesos: Suceso[] = [{ tipo: 'clima_dano', clima, vida: dano.vida, energia: dano.energia }]
-  p = danar(p, dano.vida, { tipo: 'clima', clima })
+  // A la intemperie el golpe quita vida y energia (`clima_dano`, main.py:767); en un campamento que
+  // no cubre del todo solo quita vida (`clima_dano_leve`, main.py:770). Los sucesos llevan los
+  // numeros nominales de la tabla.
+  const nivel = nivelCampamentoAqui(p)
+  const vida = CLIMA_REGLAS.dano[nivel].vida
+  const energia = nivel === 0 ? CLIMA_REGLAS.dano[nivel].energia : 0
+  if (vida === 0 && energia === 0) return { partida: p, sucesos: [{ tipo: 'clima_resguardo', clima }] }
+  const sucesos: Suceso[] = [nivel === 0
+    ? { tipo: 'clima_dano', clima, vida, energia }
+    : { tipo: 'clima_dano_leve', clima, vida }]
+  p = danar(p, vida, { tipo: 'clima', clima })
   if (p.fase.tipo === 'muerto') return { partida: p, sucesos }
-  p = cambiarEstadistica(p, 'energia', -dano.energia, derivadas(p).energiaMax)
+  p = cambiarEstadistica(p, 'energia', -energia, derivadas(p).energiaMax)
   return { partida: p, sucesos }
 }
 

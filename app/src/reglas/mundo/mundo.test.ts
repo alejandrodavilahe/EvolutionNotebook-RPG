@@ -453,18 +453,29 @@ describe('clima', () => {
     expect(r.sucesos).toEqual([{ tipo: 'clima_dano', clima, vida: 15, energia: 15 }])
   })
 
-  test('el resguardo es el nivel de campamento AQUI: 1 quita 5 de vida; 2 o mas resguarda; fuera de su casilla, intemperie', () => {
-    const uno = avanzarMundo(activo(3, { mundo: { campamento: { x: 10, y: 10, nivel: 1 } } }), azares([]))
+  // Contrato, seccion 15, "Respuestas durante la ola 1": `clima_dano` es solo a la intemperie
+  // (nivel aqui 0); en el campamento que no cubre del todo es `clima_dano_leve`, que solo quita vida
+  // (main.py:767 contra :770).
+  test('el resguardo es el nivel de campamento AQUI: 1 es golpe leve, solo vida; 2 o mas resguarda; fuera de su casilla, intemperie', () => {
+    const uno = avanzarMundo(activo(3, { jugador: { energia: 50 }, mundo: { campamento: { x: 10, y: 10, nivel: 1 } } }), azares([]))
     expect(uno.partida.jugador.vida).toBe(95)
-    expect(uno.partida.jugador.energia).toBe(100)
-    expect(uno.sucesos).toEqual([{ tipo: 'clima_dano', clima, vida: 5, energia: 0 }])
+    expect(uno.partida.jugador.energia).toBe(50)
+    expect(uno.sucesos).toEqual([{ tipo: 'clima_dano_leve', clima, vida: 5 }])
 
     const dos = avanzarMundo(activo(3, { mundo: { campamento: { x: 10, y: 10, nivel: 2 } } }), azares([]))
     expect(dos.partida.jugador.vida).toBe(100)
     expect(dos.sucesos).toEqual([{ tipo: 'clima_resguardo', clima }])
 
-    const fuera = avanzarMundo(activo(3, { mundo: { campamento: { x: 3, y: 3, nivel: 3 } } }), azares([]))
+    const fuera = avanzarMundo(activo(3, { jugador: { energia: 50 }, mundo: { campamento: { x: 3, y: 3, nivel: 3 } } }), azares([]))
     expect(fuera.partida.jugador.vida).toBe(85)
+    expect(fuera.partida.jugador.energia).toBe(35)
+    expect(fuera.sucesos).toEqual([{ tipo: 'clima_dano', clima, vida: 15, energia: 15 }])
+  })
+
+  test('el golpe leve tambien mata, y la causa es el clima', () => {
+    const r = avanzarMundo(activo(3, { jugador: { vida: 5 }, mundo: { campamento: { x: 10, y: 10, nivel: 1 } } }), azares([]))
+    expect(r.partida.fase).toEqual({ tipo: 'muerto', causa: { tipo: 'clima', clima } })
+    expect(r.sucesos).toEqual([{ tipo: 'clima_dano_leve', clima, vida: 5 }])
   })
 
   test('un clima de duracion 1 no dana nunca', () => {
