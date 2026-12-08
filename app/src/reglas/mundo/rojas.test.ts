@@ -17,8 +17,9 @@ function correr(p: Partida, accion: Accion, azar: Azares = azares([])): Resultad
 const BUSCAR: Accion = { tipo: 'buscar' }
 
 // Un guion para `generarMundo` que deja todo el mapa en llanura y sin especiales, en cualquier
-// bioma: por casilla, 50 para el terreno y 100 para el especial.
-const MAPA_LLANO = Array.from({ length: 400 }, () => [50, 100]).flat()
+// bioma: por casilla, 100 para el terreno (agua + bosque + montana no llega a 100 en ningun bioma;
+// el que mas suma es el Erial, 57) y 100 para el especial. mundo.test.ts lo comprueba bioma por bioma.
+const MAPA_LLANO = Array.from({ length: 400 }, () => [100, 100]).flat()
 
 // La partida de prueba esta en Pradera, en llanura, en (10, 10). Pesos de Pradera: enemigo 10,
 // lugar 9, sendero 3, oportunidad 8, mineral 8, comida 30, agua 20, nada 12. Con sesgo de agua
@@ -123,18 +124,26 @@ describe('Terminal 2: las pruebas rojas', () => {
   // main.py:213-217: el clima vivia en variables locales de main.py y no se guardaba.
   test('6. el clima vive en la partida: calma, aviso, activo y calma otra vez, y sobrevive a JSON', () => {
     const p = partidaDePrueba({ turno: 3 })
+    const clima = BIOMA.pradera.climas[0]
     const azar = azares([1, 0, 2])
     let r = avanzarMundo(p, azar)
-    expect(azar.mundo.pedidos()[0]).toEqual({ tipo: 'prob', p: 0.08 })
-    expect(r.partida.mundo.clima).toEqual({ estado: 'aviso', clima: BIOMA.pradera.climas[0], duracion: 2 })
+    // Pradera tiene un solo clima, la tormenta electrica, de 1 a 2 turnos (core/world.py:125-137).
+    expect(azar.mundo.pedidos()).toEqual([
+      { tipo: 'prob', p: 0.08 }, { tipo: 'elegir', opciones: 1 }, { tipo: 'entero', min: 1, max: 2 },
+    ])
+    expect(r.partida.mundo.clima).toEqual({ estado: 'aviso', clima, duracion: 2 })
+    expect(r.sucesos).toEqual([{ tipo: 'clima_aviso', clima }])
 
     const guardada: Partida = JSON.parse(JSON.stringify(r.partida))
     r = avanzarMundo(guardada, azares([]))
-    expect(r.partida.mundo.clima).toEqual({ estado: 'activo', clima: BIOMA.pradera.climas[0], restan: 2 })
+    expect(r.partida.mundo.clima).toEqual({ estado: 'activo', clima, restan: 2 })
+    expect(r.sucesos).toEqual([{ tipo: 'clima_inicio', clima }])
     r = avanzarMundo(r.partida, azares([]))
-    expect(r.partida.mundo.clima).toEqual({ estado: 'activo', clima: BIOMA.pradera.climas[0], restan: 1 })
+    expect(r.partida.mundo.clima).toEqual({ estado: 'activo', clima, restan: 1 })
+    expect(r.sucesos).toEqual([{ tipo: 'clima_dano', clima, vida: 15, energia: 15 }])
     r = avanzarMundo(r.partida, azares([]))
     expect(r.partida.mundo.clima).toEqual({ estado: 'calma' })
+    expect(r.sucesos).toEqual([{ tipo: 'clima_fin', clima }])
   })
 
   // main.py:765 y :769, core/player.py:243-245: el clima restaba vida sin revisar y la muerte se

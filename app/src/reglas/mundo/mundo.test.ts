@@ -25,6 +25,8 @@ const pradera = BIOMA.pradera
 const conCampamento = (nivel: 1 | 2 | 3, x = 10, y = 10, cambios: Parcial<Partida> = {}) =>
   partidaDePrueba({ ...cambios, mundo: { ...(cambios.mundo ?? {}), campamento: { x, y, nivel } } })
 const json = <T>(x: T): T => JSON.parse(JSON.stringify(x))
+// Todo llanura y sin especiales en cualquier bioma (se comprueba abajo, en generarMundo).
+const MAPA_LLANO = Array.from({ length: 400 }, () => [100, 100]).flat()
 
 // Pradera en llanura (sin sesgo): enemigo 1-10, lugar 11-19, sendero 20-22, oportunidad 23-30,
 // mineral 31-38, comida 39-68, agua 69-88, nada 89-100.
@@ -70,6 +72,20 @@ describe('generarMundo', () => {
       bioma: 'pradera', lado: LADO_MAPA, casillas: m.casillas, posicion: { x: 10, y: 10 },
       clima: { estado: 'calma' }, migraciones: [],
     })
+  })
+
+  test('el terreno sale de los porcentajes del bioma que se genera, no de uno fijo', () => {
+    // Erial: agua 0, bosque 14, montana 43. En Pradera, 10 y 1 serian agua y 50 llanura.
+    const guion = [10, 100, 50, 100, 1, 100, ...MAPA_LLANO.slice(6)]
+    const m = generarMundo('erial_volcanico', azares(guion).mundo)
+    expect(m.casillas.slice(0, 3).map((c) => c.terreno)).toEqual(['bosque', 'montana', 'bosque'])
+  })
+
+  test('el guion MAPA_LLANO da todo llanura y sin especiales en todos los biomas', () => {
+    for (const b of LISTA_BIOMAS) {
+      const m = generarMundo(b.id, azares(MAPA_LLANO).mundo)
+      expect(m.casillas.every((c) => c.terreno === 'llanura' && !('especial' in c)), b.id).toBe(true)
+    }
   })
 
   test('una casilla sin especial no lleva la clave: el mundo sobrevive al JSON', () => {
@@ -152,18 +168,23 @@ describe('buscar: la tabla del bioma', () => {
   })
 
   test('mineral: el hallazgo raro va con 0.15 y no pide pico; el mineral del bioma si', () => {
+    const tabla = { tipo: 'entero', min: 1, max: 100 }
     const azar = azares([31, 1, 2])
     const raro = correr(partidaDePrueba(), BUSCAR, azar)
-    expect(azar.mundo.pedidos()[1]).toEqual({ tipo: 'prob', p: 0.15 })
+    expect(azar.mundo.pedidos()).toEqual([tabla, { tipo: 'prob', p: 0.15 }, { tipo: 'entero', min: 1, max: 2 }])
     expect(raro.sucesos).toEqual([{ tipo: 'hallazgo_raro', item: pradera.hallazgoRaro, cantidad: 2 }])
     expect(cuantos(raro.partida, pradera.hallazgoRaro)).toBe(2)
 
-    const sinPico = correr(partidaDePrueba(), BUSCAR, azares([31, 0]))
+    // Sin pico no se tira la cantidad del mineral (el prototipo la tiraba igual: decision de esta
+    // pieza, no cambia ninguna probabilidad).
+    const azarSin = azares([31, 0])
+    const sinPico = correr(partidaDePrueba(), BUSCAR, azarSin)
+    expect(azarSin.mundo.pedidos()).toEqual([tabla, { tipo: 'prob', p: 0.15 }])
     expect(sinPico.sucesos).toEqual([{ tipo: 'mineral_sin_herramienta', herramienta: 'pico_hueso' }])
 
     const azar2 = azares([31, 0, 4])
     const conPico = correr(partidaDePrueba({ jugador: { inventario: { pico_hueso: 1 } } }), BUSCAR, azar2)
-    expect(azar2.mundo.pedidos()[2]).toEqual({ tipo: 'entero', min: 2, max: 4 })
+    expect(azar2.mundo.pedidos()).toEqual([tabla, { tipo: 'prob', p: 0.15 }, { tipo: 'entero', min: 2, max: 4 }])
     expect(conPico.sucesos).toEqual([{ tipo: 'mino', item: pradera.mineral, cantidad: 4 }])
     expect(cuantos(conPico.partida, pradera.mineral)).toBe(4)
   })
@@ -198,7 +219,9 @@ describe('buscar: la tabla del bioma', () => {
     expect(r.partida.jugador.enfermedades).toEqual(['disenteria'])
     expect(r.sucesos).toEqual([{ tipo: 'encontro_agua', sed: 25, variante: 0 }, { tipo: 'contrajo', enfermedad: 'disenteria' }])
 
-    const inmune = correr(partidaDePrueba({ jugador: { mutaciones: ['anticuerpos'] } }), BUSCAR, azares([69, 25, 1]))
+    const azarInmune = azares([69, 25, 1])
+    const inmune = correr(partidaDePrueba({ jugador: { mutaciones: ['anticuerpos'] } }), BUSCAR, azarInmune)
+    expect(azarInmune.mundo.pedidos()).toEqual(azar.mundo.pedidos())   // se tira siempre
     expect(inmune.partida.jugador.enfermedades).toEqual([])
     expect(inmune.sucesos.map((s) => s.tipo)).toEqual(['encontro_agua'])
   })
@@ -208,6 +231,34 @@ describe('buscar: la tabla del bioma', () => {
     const r = correr(p, BUSCAR, azares([69, 25, 0]))
     expect(cuantos(r.partida, 'agua_turbia')).toBe(5)
     expect(r.sucesos.some((s) => s.tipo === 'odre_relleno')).toBe(false)
+  })
+
+  test('la tabla es la del bioma donde se esta: en Sabana la tirada 20 es enemigo (en Pradera, sendero)', () => {
+    const azar = azares([20, 1])
+    const r = correr(partidaDePrueba({ mundo: { bioma: 'sabana' } }), BUSCAR, azar)
+    expect(azar.mundo.pedidos()).toEqual([{ tipo: 'entero', min: 1, max: 100 }, { tipo: 'elegir', opciones: BIOMA.sabana.enemigos.length }])
+    expect(r.partida.fase).toMatchObject({ tipo: 'combate', enemigo: BIOMA.sabana.enemigos[1], origen: 'busqueda' })
+  })
+
+  test('el bosque duplica la comida (suma 130) y la montana el mineral (suma 108)', () => {
+    // Bosque: la comida va de 39 a 98; sin sesgo, 98 seria nada.
+    const azarB = azares([98, 0, 20, 1, 0])
+    const bosque = correr(conCasilla(partidaDePrueba(), 10, 10, { terreno: 'bosque' }), BUSCAR, azarB)
+    expect(azarB.mundo.pedidos()[0]).toEqual({ tipo: 'entero', min: 1, max: 130 })
+    expect(bosque.sucesos[0]).toEqual({ tipo: 'encontro_comida', hambre: 20, variante: 0 })
+    // Montana: el mineral va de 31 a 46; sin sesgo, 46 seria comida.
+    const azarM = azares([46, 0, 20, 1, 0])
+    const montana = correr(conCasilla(partidaDePrueba(), 10, 10, { terreno: 'montana' }), BUSCAR, azarM)
+    expect(azarM.mundo.pedidos()[0]).toEqual({ tipo: 'entero', min: 1, max: 108 })
+    expect(montana.sucesos).toEqual([{ tipo: 'mineral_sin_herramienta', herramienta: 'pico_hueso' }])
+  })
+
+  test('buscar otra vez donde ya se vencio al guardian se rechaza con casilla_agotada', () => {
+    const abierto = correr(conCasilla(partidaDePrueba(), 10, 10, { especial: 'guardian' }), BUSCAR)
+    const enemigo = abierto.partida.fase.tipo === 'combate' ? abierto.partida.fase.enemigo : undefined
+    expect(enemigo).toBeDefined()
+    const vencido = { ...alTerminarCombate(abierto.partida, 'guardian', enemigo!, 'victoria'), fase: { tipo: 'mapa' as const } }
+    expect(validar(vencido, BUSCAR)).toBe('casilla_agotada')
   })
 
   test('nada: busco_nada, y la casilla queda agotada', () => {
@@ -235,13 +286,27 @@ describe('buscar: la tabla del bioma', () => {
 })
 
 describe('viajar por un sendero', () => {
-  test('genera el bioma de destino, borra el lugar y vuelve al mapa; sin campamento no avisa perdida', () => {
-    const p = partidaDePrueba({ fase: { tipo: 'decision', sendero: 'pradera_a_bosque' }, mundo: { lugar: 'lago_sereno' } })
-    const r = correr(p, { tipo: 'viajar' }, azares(Array.from({ length: 800 }, () => 50)))
-    expect(r.partida.mundo.bioma).toBe('bosque_templado')
-    expect('lugar' in r.partida.mundo).toBe(false)
+  test('el mundo de destino nace de cero: centro, calma, sin migraciones, trampas, huerto ni lugar', () => {
+    let p = partidaDePrueba({
+      fase: { tipo: 'decision', sendero: 'pradera_a_bosque' },
+      mundo: {
+        lugar: 'lago_sereno', posicion: { x: 2, y: 2 },
+        clima: { estado: 'activo', clima: 'tormenta_electrica', restan: 2 },
+        migraciones: [{ x: 5, y: 5, enemigo: ENEMIGOS_MIGRACION[0], restan: 4 }],
+      },
+    })
+    p = conCasilla(conCasilla(p, 3, 3, { trampa: { item: 'trampa_fosa', avances: 2 } }), 4, 4, { huerto: { crecimiento: 30 } })
+    const r = correr(p, { tipo: 'viajar' }, azares(MAPA_LLANO))
+    const m = r.partida.mundo
+    expect(m.bioma).toBe('bosque_templado')
+    expect(m.posicion).toEqual({ x: 10, y: 10 })
+    expect(m.clima).toEqual({ estado: 'calma' })
+    expect(m.migraciones).toEqual([])
+    expect(m.casillas.some((c) => c.trampa || c.huerto)).toBe(false)
+    expect('lugar' in m).toBe(false)
+    expect(m).toStrictEqual(generarMundo('bosque_templado', azares(MAPA_LLANO).mundo))
     expect(r.partida.fase).toEqual({ tipo: 'mapa' })
-    expect(r.sucesos).toEqual([{ tipo: 'viajo_bioma', bioma: 'bosque_templado', variante: 0 }])
+    expect(r.sucesos).toEqual([{ tipo: 'viajo_bioma', bioma: 'bosque_templado', variante: 0 }])   // sin campamento, no avisa perdida
   })
 })
 
@@ -448,12 +513,18 @@ describe('migraciones', () => {
 
 describe('alTerminarCombate', () => {
   const [mamut, manada] = ENEMIGOS_MIGRACION
-  const dos = partidaDePrueba({ mundo: { migraciones: [
-    { x: 10, y: 10, enemigo: manada, restan: 3 }, { x: 10, y: 10, enemigo: mamut, restan: 3 },
-  ] } })
+  const otraCasilla = { x: 3, y: 3, enemigo: mamut, restan: 2 }
+  const deManada = { x: 10, y: 10, enemigo: manada, restan: 3 }
+  const primera = { x: 10, y: 10, enemigo: mamut, restan: 4 }
+  const segunda = { x: 10, y: 10, enemigo: mamut, restan: 6 }
+  const dos = partidaDePrueba({ mundo: { migraciones: [otraCasilla, deManada, primera, segunda] } })
 
-  test('migracion: victoria o domesticar quita SOLO la de esta casilla con ese enemigo; huir no', () => {
-    expect(alTerminarCombate(dos, 'migracion', mamut, 'domesticado').mundo.migraciones).toEqual([{ x: 10, y: 10, enemigo: manada, restan: 3 }])
+  test('migracion: victoria o domesticar quitan SOLO la primera de ESTA casilla con ese enemigo, y no agotan; huir no', () => {
+    for (const desenlace of ['victoria', 'domesticado'] as const) {
+      const r = alTerminarCombate(dos, 'migracion', mamut, desenlace)
+      expect(r.mundo.migraciones, desenlace).toEqual([otraCasilla, deManada, segunda])
+      expect(casillaActual(r), desenlace).toEqual(casillaActual(dos))
+    }
     expect(alTerminarCombate(dos, 'migracion', mamut, 'huida')).toBe(dos)
   })
 
@@ -465,8 +536,34 @@ describe('alTerminarCombate', () => {
   })
 })
 
+describe('los topes salen de derivadas, no de un 100 fijo', () => {
+  // Un tope distinto por estadistica, todos por encima de 100: leer el campo equivocado, o un
+  // 100 fijo, da otro numero.
+  const topes = () => vi.spyOn(jugador, 'derivadas').mockReturnValue({ ...DERIVADAS_BASE, hambreMax: 150, sedMax: 160, energiaMax: 200 })
+
+  test('la comida sube el hambre hasta hambreMax', () => {
+    topes()
+    const r = correr(partidaDePrueba({ jugador: { hambre: 140 } }), BUSCAR, azares([39, 0, 25, 1, 0]))
+    expect(r.partida.jugador.hambre).toBe(150)
+    const planta = correr(conCasilla(partidaDePrueba({ jugador: { hambre: 120 } }), 10, 10, { especial: 'planta' }), BUSCAR)
+    expect(planta.partida.jugador.hambre).toBe(140)
+  })
+
+  test('el agua sube la sed hasta sedMax', () => {
+    topes()
+    const r = correr(partidaDePrueba({ jugador: { sed: 150 } }), BUSCAR, azares([69, 25, 0]))
+    expect(r.partida.jugador.sed).toBe(160)
+  })
+
+  test('el clima baja la energia sin topar por debajo de energiaMax', () => {
+    topes()
+    const p = partidaDePrueba({ turno: 3, jugador: { energia: 190 }, mundo: { clima: { estado: 'activo', clima: 'tormenta_electrica', restan: 3 } } })
+    expect(avanzarMundo(p, azares([])).partida.jugador.energia).toBe(175)
+  })
+})
+
 describe('nada modifica la partida que recibe', () => {
-  test('ningun manejador ni avanzarMundo cambia su entrada', () => {
+  test('ninguno de los 9 manejadores, ni avanzarMundo ni alTerminarCombate, cambia su entrada', () => {
     const casos: [Partida, (p: Partida) => unknown][] = [
       [partidaDePrueba(), (p) => correr(p, BUSCAR, azares([69, 25, 1]))],
       [conCasilla(partidaDePrueba(), 10, 10, { especial: 'mineral' }), (p) => correr(p, BUSCAR)],
@@ -474,6 +571,15 @@ describe('nada modifica la partida que recibe', () => {
       [conCampamento(1), (p) => correr(p, { tipo: 'mejorarCampamento' })],
       [conCasilla(partidaDePrueba(), 10, 10, { trampa: { item: 'trampa_fosa', avances: 11, botin: 'piel' } }), (p) => correr(p, { tipo: 'recogerTrampa' })],
       [conCasilla(partidaDePrueba(), 10, 10, { huerto: { crecimiento: 100 } }), (p) => correr(p, { tipo: 'cosechar' }, azares([5]))],
+      [partidaDePrueba(), (p) => correr(p, { tipo: 'mover', direccion: 'norte' })],
+      [partidaDePrueba({ fase: { tipo: 'decision', sendero: 'pradera_a_bosque' }, mundo: { campamento: { x: 10, y: 10, nivel: 1 } } }),
+        (p) => correr(p, { tipo: 'viajar' }, azares(MAPA_LLANO))],
+      [partidaDePrueba({ fase: { tipo: 'decision', lugar: 'lago_sereno' } }), (p) => correr(p, { tipo: 'viajar' })],
+      [partidaDePrueba(), (p) => correr(p, { tipo: 'colocarTrampa', item: 'trampa_fosa' })],
+      [conCampamento(1, 3, 3), (p) => correr(p, { tipo: 'plantarHuerto' })],
+      [conCasilla(partidaDePrueba(), 10, 10, { especial: 'guardian' }), (p) => alTerminarCombate(p, 'guardian', 'guardian_zona', 'victoria')],
+      [partidaDePrueba({ mundo: { migraciones: [{ x: 10, y: 10, enemigo: 'mamut', restan: 3 }] } }),
+        (p) => alTerminarCombate(p, 'migracion', 'mamut', 'victoria')],
       [conCasilla(partidaDePrueba({ turno: 2, mundo: { clima: { estado: 'activo', clima: 'tormenta_electrica', restan: 3 } } }), 1, 1,
         { trampa: { item: 'trampa_fosa', avances: 9 } }), (p) => avanzarMundo(p, azares([1, 0, 1, 5, 5, 0]))],
     ]
