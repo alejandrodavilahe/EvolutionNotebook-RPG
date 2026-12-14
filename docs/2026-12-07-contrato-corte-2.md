@@ -1156,6 +1156,42 @@ Pendientes de pruebas, anotados y sin hacer (bajos, de la ronda 3):
 - Dos ramas de fase equivocada que el despachador nunca alcanza no tienen prueba: el `return null`
   de `validar` para `domesticar` fuera de combate, y los `throw` de `ronda.ts` y `oportunidad.ts`.
 
+### Cierre del corte 2 (2026-12-14)
+
+Medido sobre `spike/electron` en `d39872f`, en arbol limpio: `npm test` da 439 pruebas de Vitest en 19
+archivos, y de Playwright 19 pasan y 1 saltada (la misma del corte 1). Los ocho criterios de la seccion
+11, cada uno con la prueba que lo sostiene:
+
+| Criterio | Prueba |
+|---|---|
+| 11.1 Cada receta se puede fabricar | `jugador/fabricar.test.ts`: "11.1 idear con el conjunto de sus ingredientes... revela cada receta", "T1.05 cada receta de concepto se fabrica" y "T1.06 cada receta deja en el inventario lo que declara" |
+| 11.2 Todo es alcanzable desde una partida nueva | `catalogo/catalogo.test.ts`, bloque "11.2" (biomas, recetas, items, conceptos e hitos, y las fuentes con su requisito) |
+| 11.3 Los nombres casan | `catalogo/catalogo.test.ts`, bloque "11.3" (diez pruebas) |
+| 11.4 Cada bioma suma 100 | `catalogo/catalogo.test.ts`, bloque "11.4" (siete pruebas) |
+| 11.5 Los textos estan completos | `textos/textos.test.ts`, bloques "11.5 estructura" y "11.5 contenido"; y el humo de `integracion.test.ts` narra en es y en cada suceso que las reglas emiten de verdad |
+| 11.6 La partida es reproducible | `partida.test.ts` "11.6", `aplicar.test.ts` "11.6", y en `integracion.test.ts` "la misma semilla y las mismas jugadas dan la misma partida, byte por byte" con las tres piezas reales |
+| 11.7 Las reglas estan limpias | `limpieza.test.ts`, bloque "11.7" (cinco pruebas) |
+| 11.8 Las rojas de la seccion 10, en verde y tumbadas | Las tablas de rotura de cada terminal en su entrega (Jugador, Mundo, Textos, Combate) y las roturas propias de quien orquesta en cada integracion. Del bloque "Quien orquesta", lo que estaba en "mitad" quedo cerrado por `combate/rojas.test.ts` (1, 1b, 2, 2b, 3, 4, 4b) y por "el turno real" de `integracion.test.ts` |
+
+Lo que NO se hizo, con su razon:
+
+- **No se valido en uso con una persona jugando.** El corte 2 no tiene pantalla: `App.tsx` sigue siendo
+  la del corte 1. "En uso" aqui fue el humo de 80 partidas por el despachador con las tres piezas.
+- **Decisiones del dueno sin tomar** (ninguna frena el corte 3, todas son un renglon): el humo siendo
+  ya miembro o jefe (hoy la reputacion vuelve a la inicial, provisional); campamento sobre trampa o
+  huerto al unirse a la tribu; si el turno en que llega un seguidor cuenta para su reloj; "Alpha" o
+  "Alfa" en el jefe tribal; y cuatro nombres de lugar sin pulir.
+- **Pendientes de pruebas, bajos:** el tope de hambre al vencer no se distingue del de sed; dos ramas
+  de fase equivocada sin prueba; nada vigila los imports de `textos/`.
+- **Anotado para el corte 3:** viajar por sendero borra clima y migraciones sin suceso; `viajar`
+  truena si la fase `decision` no trae sendero ni lugar; `rellenar` con un segundo contenedor emitiria
+  dos `odre_relleno`; los prefijos de generacion de la cronica; el bono del ritual, el dano del enemigo
+  al abrir combate y el efecto de lo consumido no se muestran; llegar a cordura 0 no hace nada, `cubrir`
+  no da ventaja y los lugares no dan nada (se portaron tal cual); y lo de disco y pantalla de la seccion
+  10 ("Del prototipo, pero no de este corte").
+- **Sin segundo lector:** la correccion de `cambiarEstadistica` (`ddce361`), el parche de
+  `integracion.test.ts` de la ola 2 y la ultima vuelta de pruebas de Combate (`43b5f4b`).
+
 ### Lo que no se comprobo en la fase 0
 
 - Los moldes devuelven valores neutros: las pruebas del despachador usan manejadores de mentira. El turno
