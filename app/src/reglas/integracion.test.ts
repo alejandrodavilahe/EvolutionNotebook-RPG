@@ -1,16 +1,12 @@
-// El turno completo con las piezas REALES de jugador/ y mundo/, a traves de `aplicar`. Nada se
-// simula aqui: es lo que aplicar.test.ts no puede ver. Es de quien orquesta.
-//
-// combate/ sigue siendo molde en la ola 1: sus acciones se rechazan con `no_implementado`, asi
-// que una partida que entra a combate se quedaria ahi. El humo cuenta el combate y devuelve la
-// partida al mapa a mano, como si se hubiera huido, para seguir jugando. Al integrar la ola 2
-// ese atajo se quita.
+// El turno completo con las piezas REALES de jugador/, mundo/ y combate/, a traves de `aplicar`.
+// Nada se simula aqui: es lo que aplicar.test.ts no puede ver. Es de quien orquesta.
 
 import { describe, expect, test } from 'vitest'
 import { aplicar, derivadas } from './aplicar'
 import { crearAzar } from './azar'
 import {
-  ACCION, BENDICION, COSTO_BUSCAR, COSTO_FIJO, DESCANSO, DIRECCIONES, ITEMS, RANURAS, RECARGO_AGUA, RECETAS,
+  ACCION, BENDICION, COMBATE, COSTO_BUSCAR, COSTO_FIJO, DESCANSO, DIRECCIONES, ENEMIGO, ITEMS, RANURAS,
+  RECARGO_AGUA, RECETAS, SEGUIDOR, TRIBU,
 } from './catalogo'
 import { linajeInicial, nuevaPartida } from './partida'
 import { conCasilla, partidaDePrueba } from './pruebas/fabrica'
@@ -18,8 +14,8 @@ import { narrar } from '../textos/narrar'
 import { CAMPOS_SUCESO, TIPOS_SUCESO } from './tipos'
 import type { Accion, Partida, Suceso } from './tipos'
 
-// Todas las acciones que el jugador podria intentar, legales o no. Las de combate/ van tambien:
-// tienen que rechazarse sin tronar.
+// Todas las acciones que el jugador podria intentar, legales o no: las que no tocan se rechazan
+// sin tronar.
 function candidatas(partida: Partida): Accion[] {
   const tengo = ITEMS.filter((i) => (partida.jugador.inventario[i] ?? 0) > 0)
   return [
@@ -27,7 +23,8 @@ function candidatas(partida: Partida): Accion[] {
     { tipo: 'buscar' }, { tipo: 'buscar' }, { tipo: 'buscar' }, { tipo: 'descansar' }, { tipo: 'meditar' },
     { tipo: 'viajar' }, { tipo: 'aprovechar' }, { tipo: 'ignorar' }, { tipo: 'fundarCampamento' },
     { tipo: 'mejorarCampamento' }, { tipo: 'recogerTrampa' }, { tipo: 'plantarHuerto' }, { tipo: 'cosechar' },
-    { tipo: 'atacar' }, { tipo: 'huir' }, { tipo: 'donarTribu' },
+    { tipo: 'atacar' }, { tipo: 'atacar' }, { tipo: 'disparar' }, { tipo: 'cubrir' }, { tipo: 'huir' },
+    { tipo: 'domesticar' }, { tipo: 'donarTribu' }, { tipo: 'retarJefe' },
     ...tengo.flatMap((item): Accion[] => [
       { tipo: 'consumir', item }, { tipo: 'ritual', ofrenda: item }, { tipo: 'colocarTrampa', item },
       { tipo: 'idear', items: [item] },
@@ -60,6 +57,16 @@ function revisar(p: Partida, sucesos: Suceso[], rotulo: string, aFondo: boolean)
   expect(new Set(j.conceptos).size, rotulo).toBe(j.conceptos.length)
   for (const r of j.recetasAnotadas) expect(RECETAS, rotulo).toContain(r)
 
+  expect(new Set(j.trofeos).size, `${rotulo}: trofeo repetido`).toBe(j.trofeos.length)
+  if (j.tribu.jefe) expect(j.tribu.miembro, `${rotulo}: jefe sin ser miembro`).toBe(true)
+  if (j.seguidor) expect(SEGUIDOR[j.seguidor.id], `${rotulo}: seguidor ${j.seguidor.id}`).toBeDefined()
+  if (p.fase.tipo === 'combate') {
+    // Un combate abierto tiene un enemigo vivo: el que cae cierra el combate en la misma jugada.
+    expect(p.fase.vida, `${rotulo}: enemigo con vida ${p.fase.vida}`).toBeGreaterThan(0)
+    expect(p.fase.vida, rotulo).toBeLessThanOrEqual(p.fase.vidaMax)
+    expect(p.fase.vidaMax, rotulo).toBe(ENEMIGO[p.fase.enemigo].vida)
+  }
+
   const m = p.mundo
   expect(m.casillas, rotulo).toHaveLength(m.lado * m.lado)
   expect(m.casillas[m.posicion.y * m.lado + m.posicion.x].vista, `${rotulo}: la casilla del jugador`).toBe(true)
@@ -88,10 +95,6 @@ function jugar(semilla: number, pasos: number) {
   let aceptadas = 0
   let combates = 0
   for (let i = 0; i < pasos && p.fase.tipo !== 'muerto'; i++) {
-    if (p.fase.tipo === 'combate') {
-      combates++
-      p = { ...p, fase: { tipo: 'mapa' } }
-    }
     const accion = dado.elegir(candidatas(p))
     const aFondo = i % 10 === 0
     const antes = aFondo ? JSON.stringify(p) : ''
@@ -112,15 +115,16 @@ function jugar(semilla: number, pasos: number) {
     }
     revisar(r.partida, r.sucesos, rotulo, aFondo)
     for (const s of r.sucesos) vistos.add(s.tipo)
+    if (p.fase.tipo !== 'combate' && r.partida.fase.tipo === 'combate') combates++
     p = r.partida
   }
   revisar(p, [], `semilla ${semilla}, final`, true)
   return { partida: p, vistos, aceptadas, combates }
 }
 
-describe('humo: partidas al azar por el despachador, con jugador/ y mundo/ reales', () => {
-  const SEMILLAS = Array.from({ length: 40 }, (_, i) => i + 1)
-  const LARGO = 60_000   // milisegundos: son miles de jugadas
+describe('humo: partidas al azar por el despachador, con las tres piezas reales', () => {
+  const SEMILLAS = Array.from({ length: 80 }, (_, i) => i + 1)
+  const LARGO = 180_000  // milisegundos: son miles de jugadas, y la maquina cargada triplica el tiempo
 
   test('ninguna accion truena y toda partida sigue siendo valida despues de cada jugada', () => {
     const vistos = new Set<string>()
@@ -139,6 +143,8 @@ describe('humo: partidas al azar por el despachador, con jugador/ y mundo/ reale
     for (const tipo of [
       'movio', 'obtuvo', 'rechazo', 'combate_inicio', 'descanso_intemperie', 'campamento_fundado', 'ideo', 'fabrico',
       'consumio', 'concepto', 'clima_dano', 'contrajo', 'dano_enfermedad', 'viajo_bioma', 'hambre_dano', 'murio',
+      // combate/ (ola 2): se pelea de verdad, y el combate termina de las dos maneras.
+      'golpeo', 'recibio_golpe', 'se_cubrio', 'vencio', 'huyo', 'huida_fallida', 'oportunidad_aprovechada', 'ignoro',
     ]) {
       expect([...vistos], `nunca salio ${tipo}`).toContain(tipo)
     }
@@ -195,9 +201,71 @@ describe('el turno real', () => {
     expect(r.partida.cronica.map((s) => s.tipo)).toContain('descanso_intemperie')
   })
 
-  test('una accion de combate se rechaza con no_implementado mientras combate/ sea molde', () => {
-    const p = partidaDePrueba({ fase: { tipo: 'combate', enemigo: 'coyote', vida: 3, vidaMax: 25, flechasDisparadas: 0, origen: 'busqueda' } })
-    expect(aplicar(p, { tipo: 'atacar' }).sucesos).toEqual([{ tipo: 'rechazo', motivo: 'no_implementado' }])
+  // Defecto del prototipo: el combate no avanzaba ningun turno (main.py:729).
+  const enCombate = (enemigo: 'coyote' | 'jefe_tribal', vida: number, jugador: object = {}) => partidaDePrueba({
+    jugador,
+    fase: { tipo: 'combate', enemigo, vida, vidaMax: ENEMIGO[enemigo].vida, flechasDisparadas: 0, origen: enemigo === 'coyote' ? 'busqueda' : 'tribu' },
+  })
+
+  test('cada ronda de combate gasta un turno y no cobra hambre, sed ni energia', () => {
+    const p = enCombate('coyote', ENEMIGO.coyote.vida, { hambre: 50, sed: 50, energia: 50 })
+    for (const tipo of ['atacar', 'cubrir'] as const) {
+      const r = aplicar(p, { tipo })
+      expect(r.sucesos.map((s) => s.tipo), tipo).not.toContain('rechazo')
+      expect(r.partida.turno, tipo).toBe(p.turno + 1)
+      expect(r.partida.fase.tipo, tipo).toBe('combate')
+      expect(r.partida.jugador.energia, tipo).toBe(50)
+      expect(r.partida.jugador.vida, tipo).toBeLessThan(p.jugador.vida)
+    }
+  })
+
+  test('vencer por el despachador: vuelve al mapa, reparte el botin y lo deja en la cronica', () => {
+    const p = enCombate('coyote', 1, { hambre: 10 })
+    const r = aplicar(p, { tipo: 'atacar' })
+    expect(r.partida.fase).toEqual({ tipo: 'mapa' })
+    expect(r.partida.turno).toBe(p.turno + 1)
+    expect(r.sucesos.map((s) => s.tipo).slice(0, 2)).toEqual(['golpeo', 'vencio'])
+    for (const { item, min } of ENEMIGO.coyote.botin) expect(r.partida.jugador.inventario[item] ?? 0).toBeGreaterThanOrEqual(min)
+    expect(r.partida.cronica.map((s) => s.tipo)).toContain('vencio')
+  })
+
+  test('morir en combate: la fase queda en muerto por ese enemigo y el turno ya no corre', () => {
+    const p = enCombate('jefe_tribal', ENEMIGO.jefe_tribal.vida, { vida: 1 })
+    const r = aplicar(p, { tipo: 'cubrir' })
+    expect(r.partida.fase).toEqual({ tipo: 'muerto', causa: { tipo: 'enemigo', enemigo: 'jefe_tribal' } })
+    expect(r.partida.jugador.vida).toBe(0)
+    expect(r.sucesos.at(-1)).toEqual({ tipo: 'murio', causa: { tipo: 'enemigo', enemigo: 'jefe_tribal' } })
+    expect(aplicar(r.partida, { tipo: 'atacar' }).sucesos).toEqual([{ tipo: 'rechazo', motivo: 'fase_incorrecta' }])
+  })
+
+  test('huir sin energia y disparar sin flechas los rechaza el despachador, y la flecha se cobra una vez', () => {
+    const sinEnergia = enCombate('coyote', 20, { energia: COSTO_FIJO.huir!.energia - 1 })
+    expect(aplicar(sinEnergia, { tipo: 'huir' }).sucesos).toEqual([{ tipo: 'rechazo', motivo: 'sin_energia' }])
+    const sinArco = enCombate('coyote', 20)
+    expect(aplicar(sinArco, { tipo: 'disparar' }).sucesos).toEqual([{ tipo: 'rechazo', motivo: 'sin_arco' }])
+    const sinFlechas = enCombate('coyote', 20, { inventario: { [COMBATE.arco]: 1 } })
+    expect(aplicar(sinFlechas, { tipo: 'disparar' }).sucesos).toEqual([{ tipo: 'rechazo', motivo: 'faltan_materiales' }])
+    const flecha = COSTO_FIJO.disparar!.items![0].item
+    const conFlechas = enCombate('coyote', ENEMIGO.coyote.vida, { inventario: { [COMBATE.arco]: 1, [flecha]: 3 } })
+    const r = aplicar(conFlechas, { tipo: 'disparar' })
+    expect(r.sucesos[0].tipo).toBe('disparo')
+    expect(r.partida.jugador.inventario[flecha]).toBe(2)
+    expect(r.partida.fase).toMatchObject({ tipo: 'combate', flechasDisparadas: 1 })
+  })
+
+  // Defecto del prototipo: Espiritualidad solo se ganaba venciendo al jefe cuerpo a cuerpo.
+  test('retar y vencer al jefe por el despachador: es jefe, gana su trofeo y descubre el concepto', () => {
+    const miembro = partidaDePrueba({ jugador: { tribu: { miembro: true, reputacion: TRIBU.reputacionParaRetar, jefe: false } } })
+    const reto = aplicar(miembro, { tipo: 'retarJefe' })
+    expect(reto.partida.turno).toBe(miembro.turno)
+    expect(reto.partida.fase).toMatchObject({ tipo: 'combate', enemigo: TRIBU.jefe, vida: ENEMIGO[TRIBU.jefe].vida, origen: 'tribu' })
+    const casi = { ...reto.partida, fase: { ...reto.partida.fase, vida: 1 } } as Partida
+    const r = aplicar(casi, { tipo: 'atacar' })
+    expect(r.partida.jugador.tribu.jefe).toBe(true)
+    expect(r.partida.jugador.trofeos).toContain(ENEMIGO[TRIBU.jefe].trofeo)
+    expect(r.partida.jugador.hitos).toContain('fue_jefe')
+    expect(r.sucesos.map((s) => s.tipo)).toEqual(expect.arrayContaining(['es_jefe', 'concepto']))
+    expect(aplicar(r.partida, { tipo: 'retarJefe' }).sucesos).toEqual([{ tipo: 'rechazo', motivo: 'ya_es_jefe' }])
   })
 
   // El ritual gasta turno y aun asi la bendicion dura los turnos del catalogo (seccion 15).
