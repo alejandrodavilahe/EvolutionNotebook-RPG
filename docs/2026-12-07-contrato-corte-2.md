@@ -1130,6 +1130,32 @@ Quedan para el dueno, sin decidir:
   de esa misma jugada ya cuenta 1: el bufalo produce a los 9 turnos siguientes, no a los 10. Es el
   mismo caso que el ritual, que se resolvio con "el turno del ritual no cuenta".
 
+### Rondas 2 y 3 de la auditoria de la ola 2, e integracion (2026-12-14)
+
+- **Ronda 2** (un revisor independiente sobre las pruebas nuevas): un hueco medio (el contagio solo se
+  probaba por `atacar`) y tres bajos (la variante fijada por valor y no por `crudo()`, un bucle sin
+  guarda de lista no vacia, tope de hambre y de sed indistinguibles al aprovechar). Las 8 mutaciones
+  sobrevivian, ejecutadas por la terminal; cerrados en `e9ec585`.
+- **Ronda 3** (otro revisor): un medio (el umbral del contagio con el factor de cada accion) y un
+  medio-bajo (el orden golpe y despues `contrajo`). El dueno decidio una vuelta acotada a esos dos;
+  cerrados en `43b5f4b`, y las dos mutaciones las ejecuto tambien quien orquesta. Esa ultima vuelta
+  NO tuvo revisor independiente.
+- **Integrado** en `d39872f` con `npm test` completo en verde sobre ese SHA: 439 pruebas de Vitest,
+  y de Playwright 19 pasan y 1 saltada. En las tres rondas el codigo de produccion de `combate/` no
+  tuvo defectos ni cambio.
+- **`integracion.test.ts`** ya no tiene el atajo de combate: el humo juega combates reales con las
+  tres piezas, con 80 semillas (con 40 ninguna partida llegaba a viajar de bioma, porque con combate
+  real mueren antes) y tope de 180 segundos. Tiene cinco pruebas del turno real en combate (cada
+  ronda gasta un turno: el defecto "el combate no avanza ningun turno" queda cerrado con las piezas
+  reales) y cuatro invariantes nuevos.
+
+Pendientes de pruebas, anotados y sin hacer (bajos, de la ronda 3):
+
+- Al vencer, el tope de hambre no se distingue del de sed (`ronda.ts`, `derivadas(p).hambreMax`): en
+  el catalogo de hoy los dos topes siempre valen lo mismo. Al aprovechar si esta fijado.
+- Dos ramas de fase equivocada que el despachador nunca alcanza no tienen prueba: el `return null`
+  de `validar` para `domesticar` fuera de combate, y los `throw` de `ronda.ts` y `oportunidad.ts`.
+
 ### Lo que no se comprobo en la fase 0
 
 - Los moldes devuelven valores neutros: las pruebas del despachador usan manejadores de mentira. El turno
