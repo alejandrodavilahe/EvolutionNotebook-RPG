@@ -663,16 +663,35 @@ describe('la variante sale de la corriente texto', () => {
 
 // Auditoria de la ola 2, ronda 2, hueco 1: el contagio solo se ejercia por atacar. Aqui, por cada
 // otro golpe de vuelta (el factor cambia), cada enemigo que contagia y cuyo golpe con ESE factor
-// pasa el umbral: la tirada en 1 contagia y en 0 no.
+// pasa el umbral: la tirada en 1 contagia y en 0 no. Ronda 3: los sucesos se fijan en su orden
+// (el golpe y DESPUES contrajo), y los que con ese factor NO pasan el umbral tambien se corren.
 describe('el contagio en cada golpe de vuelta', () => {
   const contagian = LISTA_ENEMIGOS.filter((e) => e.contagia)
-  const formas: { nombre: string; accion: Accion; factor: number; antes: number[]; jugador?: Parcial<Jugador> }[] = [
-    { nombre: 'disparar', accion: DISPARAR, factor: COMBATE.factorGolpe.disparar, antes: [], jugador: { inventario: { [COMBATE.arco]: 1 } } },
-    { nombre: 'cubrir', accion: CUBRIR, factor: COMBATE.factorGolpe.cubrir, antes: [] },
+  const formas: {
+    nombre: string; accion: Accion; factor: number; antes: number[]; golpe: Suceso['tipo'][]; jugador?: Parcial<Jugador>
+  }[] = [
+    { nombre: 'disparar', accion: DISPARAR, factor: COMBATE.factorGolpe.disparar, antes: [], golpe: ['disparo', 'recibio_golpe'], jugador: { inventario: { [COMBATE.arco]: 1 } } },
+    { nombre: 'cubrir', accion: CUBRIR, factor: COMBATE.factorGolpe.cubrir, antes: [], golpe: ['se_cubrio'] },
     // La huida falla con la primera tirada en 0; la segunda es la del contagio.
-    { nombre: 'huida fallida', accion: HUIR, factor: COMBATE.factorGolpe.huidaFallida, antes: [0] },
+    { nombre: 'huida fallida', accion: HUIR, factor: COMBATE.factorGolpe.huidaFallida, antes: [0], golpe: ['huida_fallida'] },
   ]
   for (const f of formas) {
+    // Auditoria de la ola 2, ronda 3, hueco 1: el umbral se mide sobre el golpe CON el factor de
+    // la accion. Con una tirada de sobra en el guion, el que pidiera el contagio contagiaria y caeria
+    // por la afirmacion de pedidos, no por el guion agotado.
+    test(`${f.nombre}: con el golpe en el umbral o debajo, no se pide la tirada del contagio`, () => {
+      const noPasan = contagian.filter((e) => Math.floor(e.dano * f.factor) <= COMBATE.danoMinimoContagio)
+      expect(noPasan.length, f.nombre).toBeGreaterThan(0)
+      for (const e of noPasan) {
+        const azar = azares([...f.antes, 1])
+        const r = correr(enCombate(e.id, { vida: 1000, jugador: f.jugador }), f.accion, azar)
+        expect(r.partida.fase.tipo, e.id).toBe('combate')
+        expect(azar.mundo.pedidos(), e.id).toHaveLength(f.antes.length)
+        expect(r.partida.jugador.enfermedades, e.id).toEqual([])
+        expect(r.sucesos.map((s) => s.tipo), e.id).toEqual(f.golpe)
+      }
+    })
+
     test(`${f.nombre}: con el golpe sobre el umbral, la tirada en 1 contagia y en 0 no`, () => {
       const pasan = contagian.filter((e) => Math.floor(e.dano * f.factor) > COMBATE.danoMinimoContagio)
       expect(pasan.length, f.nombre).toBeGreaterThan(2)
@@ -685,7 +704,8 @@ describe('el contagio en cada golpe de vuelta', () => {
           expect(azar.mundo.pedidos(), donde).toHaveLength(f.antes.length + 1)
           expect(azar.mundo.pedidos().at(-1), donde).toEqual({ tipo: 'prob', p: e.contagia!.prob })
           expect(r.partida.jugador.enfermedades, donde).toEqual(tirada === 1 ? [e.contagia!.enfermedad] : [])
-          expect(r.sucesos.some((s) => s.tipo === 'contrajo'), donde).toBe(tirada === 1)
+          // Ronda 3, hueco 2: el orden literal, el golpe primero y contrajo al final.
+          expect(r.sucesos.map((s) => s.tipo), donde).toEqual(tirada === 1 ? [...f.golpe, 'contrajo'] : f.golpe)
         }
       }
     })
